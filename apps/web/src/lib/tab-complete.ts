@@ -14,12 +14,14 @@ const KUBECTL_VERBS = [
   "create",
   "delete",
   "describe",
+  "edit",
   "exec",
   "expose",
   "get",
   "help",
   "kustomize",
   "logs",
+  "patch",
   "rollout",
   "run",
   "scale",
@@ -223,7 +225,10 @@ function candidatesForContext(
       token === "-f" ||
       token === "--filename" ||
       token === "-c" ||
-      token === "--container"
+      token === "--container" ||
+      token === "-p" ||
+      token === "--patch" ||
+      token === "--type"
     ) {
       index += 1;
       continue;
@@ -273,6 +278,8 @@ function candidatesForContext(
     verb === "get" ||
     verb === "describe" ||
     verb === "delete" ||
+    verb === "edit" ||
+    verb === "patch" ||
     verb === "expose" ||
     verb === "scale"
   ) {
@@ -298,7 +305,7 @@ function candidatesForContext(
   }
 
   if (verb === "create" && positional.length === 0) {
-    return ["deployment", "configmap", "secret", "ingress"];
+    return ["deployment", "job", "configmap", "secret", "ingress"];
   }
 
   if (verb === "top" && positional.length === 0) {

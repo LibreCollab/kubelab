@@ -62,6 +62,7 @@ export function SandboxPage() {
     setRunning(false);
     engineRef.current = createEngineForPreset(nextId);
     setPresetId(nextId);
+    setRequestedFile(null);
     setSessionId((value) => value + 1);
     forceUpdate();
   }, []);

@@ -205,7 +205,7 @@
   padding: var(--space-3);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  background: #10131b;
+  background: var(--color-surface-2);
   border: 1px solid var(--color-border);
   border-left: 3px solid var(--color-accent);
   border-radius: 2px;
@@ -504,7 +504,7 @@
 
 .terminalPanel {
   overflow: hidden;
-  background: #10131b;
+  background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: 3px;
   box-shadow: 5px 5px 0 rgb(0 0 0 / 38%);

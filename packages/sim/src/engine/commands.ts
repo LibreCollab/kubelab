@@ -28,6 +28,7 @@ import {
   encodeBase64,
   matchesIngressPath,
   mergeManifest,
+  normalizeManifest,
   notFound,
   notSimulated,
   replicaSetPods,
@@ -408,6 +409,13 @@ export function executeExec(
       return {
         ok: true,
         output: addresses.map((address) => `${address} ${target.canonical}`).join("\n"),
+      };
+    }
+
+    if (command.command === "dig" && command.args.includes("+short")) {
+      return {
+        ok: true,
+        output: addresses.join("\n"),
       };
     }
 
@@ -1216,7 +1224,11 @@ export function executeEdit(
     return notFound(command.resource, command.name);
   }
   const yaml = `${serializeCleanYaml(object)}\n`;
-  const filename = `${entry.kind.toLowerCase()}-${command.name}.yaml`;
+  const nsPrefix =
+    object.metadata.namespace !== "" && object.metadata.namespace !== "default"
+      ? `${object.metadata.namespace}-`
+      : "";
+  const filename = `${entry.kind.toLowerCase()}-${nsPrefix}${command.name}.yaml`;
   ctx.files[filename] = yaml;
   return {
     ok: true,
@@ -1230,6 +1242,9 @@ export function executeEdit(
     },
   };
 }
+
+const UNSAFE_JSON_PATCH_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const ARRAY_INDEX_RE = /^(0|[1-9]\d*)$/;
 
 function unescapeJsonPointer(segment: string): string {
   return segment.replace(/~1/g, "/").replace(/~0/g, "~");
@@ -1260,21 +1275,34 @@ function applyJsonPatch(
         error: "JSON patch operation requires op (add|replace|remove) and /path",
       };
     }
+    if ((op === "add" || op === "replace") && !Object.hasOwn(opObj, "value")) {
+      return { ok: false, error: `JSON patch ${op} requires a value` };
+    }
     const segments = path.slice(1).split("/").map(unescapeJsonPointer);
     const lastKey = segments.pop();
     if (lastKey === undefined) {
       return { ok: false, error: `invalid JSON patch path: ${path}` };
     }
+    if ([...segments, lastKey].some((segment) => UNSAFE_JSON_PATCH_KEYS.has(segment))) {
+      return { ok: false, error: `forbidden JSON patch path: ${path}` };
+    }
     let cursor: unknown = root;
     for (const segment of segments) {
       if (Array.isArray(cursor)) {
+        if (!ARRAY_INDEX_RE.test(segment)) {
+          return { ok: false, error: `JSON patch path not found: ${path}` };
+        }
         const index = Number(segment);
-        if (!Number.isInteger(index) || index < 0 || index >= cursor.length) {
+        if (index < 0 || index >= cursor.length) {
           return { ok: false, error: `JSON patch path not found: ${path}` };
         }
         cursor = cursor[index];
       } else if (typeof cursor === "object" && cursor !== null) {
-        cursor = (cursor as Record<string, unknown>)[segment];
+        const record = cursor as Record<string, unknown>;
+        if (!Object.hasOwn(record, segment)) {
+          return { ok: false, error: `JSON patch path not found: ${path}` };
+        }
+        cursor = record[segment];
       } else {
         return { ok: false, error: `JSON patch path not found: ${path}` };
       }
@@ -1284,8 +1312,11 @@ function applyJsonPatch(
         cursor.push(structuredClone(value));
         continue;
       }
+      if (!ARRAY_INDEX_RE.test(lastKey)) {
+        return { ok: false, error: `JSON patch array index invalid: ${path}` };
+      }
       const index = Number(lastKey);
-      if (!Number.isInteger(index) || index < 0 || index > cursor.length) {
+      if (index < 0 || index > cursor.length) {
         return { ok: false, error: `JSON patch array index out of bounds: ${path}` };
       }
       if (op === "add") {
@@ -1303,11 +1334,11 @@ function applyJsonPatch(
       }
     } else if (typeof cursor === "object" && cursor !== null) {
       const record = cursor as Record<string, unknown>;
-      if (op === "replace" && !(lastKey in record)) {
+      if (op === "replace" && !Object.hasOwn(record, lastKey)) {
         return { ok: false, error: `JSON patch path not found: ${path}` };
       }
       if (op === "remove") {
-        if (!(lastKey in record)) {
+        if (!Object.hasOwn(record, lastKey)) {
           return { ok: false, error: `JSON patch path not found: ${path}` };
         }
         delete record[lastKey];
@@ -1361,6 +1392,24 @@ export function executePatch(
       parsedPayload as Record<string, unknown>,
     );
   }
+
+  const updatedMeta = updated.metadata as Record<string, unknown> | undefined;
+  if (
+    updated.kind !== object.kind ||
+    updatedMeta === undefined ||
+    typeof updatedMeta !== "object" ||
+    updatedMeta === null ||
+    updatedMeta.name !== object.metadata.name ||
+    updatedMeta.namespace !== object.metadata.namespace
+  ) {
+    return {
+      ok: false,
+      output: "error: patch cannot modify kind, metadata.name, or metadata.namespace",
+    };
+  }
+  updatedMeta.uid = object.metadata.uid;
+  updatedMeta.creationTick = object.metadata.creationTick;
+  normalizeManifest(updated);
 
   ctx.store.upsert(updated as unknown as KubeObject);
   return { ok: true, output: `${entry.kind.toLowerCase()}/${command.name} patched` };

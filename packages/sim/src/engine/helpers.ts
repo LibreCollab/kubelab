@@ -12,33 +12,34 @@ import type {
 
 export const HELP = `kubectl controls the Kubelab simulated cluster.
 
-Supported in this scaffold:
+Supported commands:
   kubectl get pods|deployments|replicasets|services|endpoints|ingresses|configmaps|secrets
   kubectl get pv|pvc|storageclass|networkpolicy|serviceaccount|role|rolebinding|namespace|hpa|events
-  kubectl get nodes [name] [-o yaml]
+  kubectl get nodes [name] [-l selector] [-o yaml]
   kubectl top pods|nodes
-  kubectl run <name> --image=<image> [--labels=key=value]
-  kubectl create deployment <name> --image=<image> [--replicas=N]
-  kubectl create configmap <name> --from-literal=KEY=VALUE
-  kubectl create secret generic <name> --from-literal=KEY=VALUE
-  kubectl create ingress <name> --rule=host/path=service:port
+  kubectl run <name> --image=<image> [--labels=key=value] [--dry-run=client -o yaml]
+  kubectl create deployment <name> --image=<image> [--replicas=N] [--dry-run=client -o yaml]
+  kubectl create job <name> --from=cronjob/<cronjob> [--dry-run=client -o yaml]
+  kubectl create configmap <name> --from-literal=KEY=VALUE [--dry-run=client -o yaml]
+  kubectl create secret generic <name> --from-literal=KEY=VALUE [--dry-run=client -o yaml]
+  kubectl create ingress <name> --rule=host/path=service:port [--dry-run=client -o yaml]
+  kubectl edit <resource>/<name>
+  kubectl patch <resource> <name> [--type=strategic|merge|json] -p '<payload>'
   kubectl exec <pod> [-n ns] -- <command> [args...]
-  kubectl logs <pod> [-c container] [-n ns]
-  kubectl auth can-i <verb> <resource> [--as=<subject>]
+  kubectl logs <pod> [-c container] [-n ns] [-f]
+  kubectl auth can-i <verb> <resource> [--as=<subject>] [--as-group=<group>]
   kubectl expose deployment|pod <name> --port=80 [--type=ClusterIP]
   kubectl scale deployment <name> --replicas=N
   kubectl set image deployment/<name> <container>=<image>
   kubectl set env deployment/<name> --from=configmap|secret/<name>
   kubectl rollout status|undo deployment/<name>
   kubectl apply -f <file> | -k <dir>
-  kubectl describe pod|deployment|service|ingress|node|pvc|networkpolicy|role|rolebinding|namespace|hpa <name>
-  helm list|status|history
-  argocd app list|get
+  kubectl describe pod|deployment|service|ingress|configmap|secret|node|pvc|networkpolicy|role|rolebinding|namespace|hpa <name>
+  helm list|status|history|install|upgrade|rollback
+  argocd app list|get|sync
   kubectl kustomize <dir>
-  kubectl delete pod|deployment|service|ingress|configmap|secret <name>
-  kubectl help
-
-Coming next: apply, volumes, storage, ingress backends.`;
+  kubectl delete pod|deployment|service|ingress|configmap|secret|pvc|pv|job|cronjob <name>
+  kubectl help`;
 
 export function encodeBase64(value: string): string {
   const bytes = new TextEncoder().encode(value);
@@ -333,16 +334,24 @@ export function normalizeManifest(manifest: Record<string, unknown>): void {
   }
 }
 
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function mergeManifest(
   base: Record<string, unknown>,
   patch: Record<string, unknown>,
 ): Record<string, unknown> {
   const result = { ...base };
   for (const [key, value] of Object.entries(patch)) {
-    const current = result[key];
+    if (UNSAFE_KEYS.has(key)) {
+      continue;
+    }
+    if (value === null) {
+      delete result[key];
+      continue;
+    }
+    const current = Object.hasOwn(result, key) ? result[key] : undefined;
     if (
       typeof value === "object" &&
-      value !== null &&
       !Array.isArray(value) &&
       typeof current === "object" &&
       current !== null &&

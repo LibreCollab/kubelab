@@ -28,6 +28,7 @@ export function ingressAllowed(
         }
         return (
           rule.from === undefined ||
+          rule.from.length === 0 ||
           rule.from.some((peer) => peerMatches(ctx, peer, source, target.metadata.namespace))
         );
       }),
@@ -46,6 +47,7 @@ export function ingressAllowed(
         }
         return (
           rule.to === undefined ||
+          rule.to.length === 0 ||
           rule.to.some((peer) => peerMatches(ctx, peer, target, source.metadata.namespace))
         );
       }),
@@ -80,6 +82,7 @@ export function egressDnsAllowed(ctx: EngineContext, source: Pod): boolean {
       }
       return (
         rule.to === undefined ||
+        rule.to.length === 0 ||
         rule.to.some((peer) => peerMatches(ctx, peer, SYNTHETIC_DNS_POD, source.metadata.namespace))
       );
     }),
@@ -87,11 +90,8 @@ export function egressDnsAllowed(ctx: EngineContext, source: Pod): boolean {
 }
 
 function policyPortMatches(ports: NetworkPolicyPort[] | undefined, port: number): boolean {
-  if (ports === undefined) {
+  if (ports === undefined || ports.length === 0) {
     return true;
-  }
-  if (ports.length === 0) {
-    return false;
   }
   return ports.some((entry) => entry.port === undefined || Number(entry.port) === port);
 }
@@ -99,11 +99,10 @@ function policyPortMatches(ports: NetworkPolicyPort[] | undefined, port: number)
 function policiesFor(ctx: EngineContext, pod: Pod): KubeNetworkPolicy[] {
   return ctx.store
     .list<KubeNetworkPolicy>("NetworkPolicy", pod.metadata.namespace)
-    .filter(
-      (policy) =>
-        Object.keys(policy.spec.podSelector).length === 0 ||
-        matchesLabels(pod.metadata.labels, policy.spec.podSelector),
-    );
+    .filter((policy) => {
+      const selector = policy.spec.podSelector ?? {};
+      return Object.keys(selector).length === 0 || matchesLabels(pod.metadata.labels, selector);
+    });
 }
 
 function policyType(policy: KubeNetworkPolicy, type: "Ingress" | "Egress"): boolean {
@@ -119,21 +118,23 @@ function peerMatches(
   pod: Pod,
   namespace: string,
 ): boolean {
-  if (
-    peer.podSelector !== undefined &&
-    (peer.podSelector === null ||
-      !matchesLabels(pod.metadata.labels, peer.podSelector) ||
-      (peer.namespaceSelector === undefined && pod.metadata.namespace !== namespace))
-  ) {
-    return false;
+  if (peer.podSelector !== undefined) {
+    const podSelector = peer.podSelector ?? {};
+    if (
+      !matchesLabels(pod.metadata.labels, podSelector) ||
+      (peer.namespaceSelector === undefined && pod.metadata.namespace !== namespace)
+    ) {
+      return false;
+    }
   }
   if (peer.namespaceSelector !== undefined) {
+    const namespaceSelector = peer.namespaceSelector ?? {};
     const podNamespace = ctx.store.get<KubeNamespace>("Namespace", pod.metadata.namespace, "");
-    if (
-      podNamespace === undefined
-        ? Object.keys(peer.namespaceSelector).length > 0
-        : !matchesLabels(podNamespace.metadata.labels, peer.namespaceSelector)
-    ) {
+    const effectiveLabels: Record<string, string> = {
+      "kubernetes.io/metadata.name": pod.metadata.namespace,
+      ...(podNamespace?.metadata.labels ?? {}),
+    };
+    if (!matchesLabels(effectiveLabels, namespaceSelector)) {
       return false;
     }
   }

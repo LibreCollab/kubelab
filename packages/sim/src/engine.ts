@@ -297,6 +297,20 @@ export class SimEngine {
     if ("error" in parsed) {
       return { ok: false, output: `error: ${parsed.error}` };
     }
+    const readOnly =
+      parsed.verb === "get" ||
+      parsed.verb === "describe" ||
+      parsed.verb === "logs" ||
+      parsed.verb === "top" ||
+      parsed.verb === "auth" ||
+      parsed.verb === "help" ||
+      parsed.verb === "kustomize" ||
+      (parsed.verb === "helm" &&
+        (parsed.action === "list" || parsed.action === "status" || parsed.action === "history")) ||
+      (parsed.verb === "argocd" && (parsed.action === "list" || parsed.action === "get"));
+    if (!readOnly) {
+      return { ok: false, output: `error: inspect only supports read-only commands` };
+    }
     return this.#execute(parsed);
   }
 

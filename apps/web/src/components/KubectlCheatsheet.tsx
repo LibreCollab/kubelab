@@ -1,5 +1,5 @@
 import { Button } from "@kubelab/ui";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import styles from "./kubectl-cheatsheet.module.scss";
 
@@ -89,6 +89,15 @@ export function KubectlCheatsheet() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
@@ -104,11 +113,18 @@ export function KubectlCheatsheet() {
   }, [query]);
 
   const copyCommand = async (command: string) => {
+    if (navigator.clipboard === undefined) {
+      return;
+    }
     try {
-      await navigator.clipboard?.writeText(command);
+      await navigator.clipboard.writeText(command);
       setCopied(command);
-      window.setTimeout(() => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
         setCopied((current) => (current === command ? null : current));
+        copyTimerRef.current = null;
       }, 1500);
     } catch {
       // Clipboard API may be unavailable in restricted contexts.

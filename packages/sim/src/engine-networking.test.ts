@@ -495,5 +495,9 @@ spec:
     const allowed = engine.execute("kubectl exec client -- nslookup web");
     expect(allowed.ok).toBe(true);
     expect(allowed.output).toContain("10.96.0.25");
+
+    const shortDig = engine.execute("kubectl exec client -- dig +short web");
+    expect(shortDig.ok).toBe(true);
+    expect(shortDig.output.trim()).toBe("10.96.0.25");
   });
 });

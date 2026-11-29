@@ -182,4 +182,11 @@ describe("lesson guard", () => {
       false,
     );
   });
+
+  it("allows --dry-run=client commands in strict lessons", () => {
+    const podsChecks = getLesson("pods-101")?.checks ?? [];
+    expect(
+      guardLessonCommand("kubectl run tmp --image=busybox --dry-run=client -o yaml", podsChecks).ok,
+    ).toBe(true);
+  });
 });

@@ -318,6 +318,7 @@ function LabExamSession({ trackId }: { trackId: string }) {
   const selectPage = (nextPage: number) => {
     setPage(nextPage);
     setSelected(nextPage * TASKS_PER_PAGE);
+    setRequestedFile(null);
   };
 
   const execute = (input: string): string => {
@@ -346,6 +347,7 @@ function LabExamSession({ trackId }: { trackId: string }) {
     setDeadline(null);
     setSelected(0);
     setPage(0);
+    setRequestedFile(null);
     setResult(null);
     setPhase("intro");
   };
@@ -399,7 +401,10 @@ function LabExamSession({ trackId }: { trackId: string }) {
                   type="button"
                   className={cx(styles.taskButton, taskIndex === selected && styles.taskSelected)}
                   aria-pressed={taskIndex === selected}
-                  onClick={() => setSelected(taskIndex)}
+                  onClick={() => {
+                    setSelected(taskIndex);
+                    setRequestedFile(null);
+                  }}
                 >
                   <span>Task {taskIndex + 1}</span>
                   <strong>{item.runtime.task.title}</strong>

@@ -85,5 +85,13 @@ describe("completeInput", () => {
     const afterDash = completeInput("kubectl exec web-1 -- ", 22, engine);
     expect(afterDash.value).toBe("kubectl exec web-1 -- ");
     expect(afterDash.candidates).toEqual([]);
+
+    const editVerb = completeInput("kubectl ed", 10, engine);
+    expect(editVerb.value).toBe("kubectl edit ");
+    const createJob = completeInput("kubectl create j", 16, engine);
+    expect(createJob.value).toBe("kubectl create job ");
+    const patchTarget = completeInput("kubectl patch --type json pod w", 31, engine);
+    expect(patchTarget.value).toBe("kubectl patch --type json pod web-");
+    expect(patchTarget.candidates).toEqual(["web-alpha", "web-beta"]);
   });
 });

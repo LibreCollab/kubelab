@@ -164,6 +164,47 @@ export function ClusterMap({
   const [selectedResource, setSelectedResource] = useState<InspectedResource | null>(null);
   const [inspectTab, setInspectTab] = useState<"describe" | "logs">("describe");
   const [copiedCommand, setCopiedCommand] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    void engine;
+    setSelectedResource(null);
+    setInspectTab("describe");
+    setCopiedCommand(false);
+  }, [engine]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const resourceExists =
+    selectedResource !== null &&
+    ((selectedResource.resource === "node" &&
+      nodes.some((node) => node.metadata.name === selectedResource.name)) ||
+      (selectedResource.resource === "pod" &&
+        pods.some(
+          (pod) =>
+            pod.metadata.name === selectedResource.name &&
+            pod.metadata.namespace === selectedResource.namespace,
+        )) ||
+      (selectedResource.resource === "deployment" &&
+        deployments.some(
+          (deployment) =>
+            deployment.metadata.name === selectedResource.name &&
+            deployment.metadata.namespace === selectedResource.namespace,
+        )) ||
+      (selectedResource.resource === "service" &&
+        services.some(
+          (service) =>
+            service.metadata.name === selectedResource.name &&
+            service.metadata.namespace === selectedResource.namespace,
+        )));
+
+  const activeResource = resourceExists ? selectedResource : null;
 
   const selectResource = (target: InspectedResource) => {
     setSelectedResource(target);
@@ -182,30 +223,36 @@ export function ClusterMap({
           });
 
   const inspectCommand = (() => {
-    if (selectedResource === null) {
+    if (activeResource === null) {
       return "";
     }
     const nsFlag =
-      selectedResource.resource !== "node" && selectedResource.namespace !== "default"
-        ? ` -n ${selectedResource.namespace}`
+      activeResource.resource !== "node" && activeResource.namespace !== "default"
+        ? ` -n ${activeResource.namespace}`
         : "";
-    if (selectedResource.resource === "pod" && inspectTab === "logs") {
-      return `kubectl logs ${selectedResource.name}${nsFlag}`;
+    if (activeResource.resource === "pod" && inspectTab === "logs") {
+      return `kubectl logs ${activeResource.name}${nsFlag}`;
     }
-    return `kubectl describe ${selectedResource.resource} ${selectedResource.name}${nsFlag}`;
+    return `kubectl describe ${activeResource.resource} ${activeResource.name}${nsFlag}`;
   })();
 
   const inspectOutput =
     engine !== undefined && inspectCommand.length > 0 ? engine.inspect(inspectCommand).output : "";
 
   const copyInspectCommand = async () => {
-    if (inspectCommand.length === 0) {
+    if (inspectCommand.length === 0 || navigator.clipboard === undefined) {
       return;
     }
     try {
-      await navigator.clipboard?.writeText(inspectCommand);
+      await navigator.clipboard.writeText(inspectCommand);
       setCopiedCommand(true);
-      window.setTimeout(() => setCopiedCommand(false), 1500);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedCommand(false);
+        copyTimerRef.current = null;
+      }, 1500);
     } catch {
       // Clipboard may be unavailable.
     }
@@ -386,11 +433,11 @@ export function ClusterMap({
                   </div>
                 </header>
                 <section className={styles.mapBody} aria-label="Cluster resources">
-                  {engine !== undefined && selectedResource !== null ? (
+                  {engine !== undefined && activeResource !== null ? (
                     <section
                       className={styles.inspector}
                       data-testid="cluster-inspector"
-                      aria-label={`Inspecting ${selectedResource.resource} ${selectedResource.name}`}
+                      aria-label={`Inspecting ${activeResource.resource} ${activeResource.name}`}
                     >
                       <div className={styles.inspectorHead}>
                         <div className={styles.inspectorTabs}>
@@ -402,7 +449,7 @@ export function ClusterMap({
                           >
                             Describe
                           </button>
-                          {selectedResource.resource === "pod" ? (
+                          {activeResource.resource === "pod" ? (
                             <button
                               type="button"
                               className={styles.inspectorTab}

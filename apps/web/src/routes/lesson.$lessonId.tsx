@@ -119,12 +119,16 @@ export function LessonPage() {
 }
 
 function mutatesCluster(command: ParsedCommand): boolean {
+  if ("dryRun" in command && command.dryRun === "client") {
+    return false;
+  }
   if (command.verb === "run" || command.verb === "create" || command.verb === "expose") {
     return true;
   }
   if (
     command.verb === "scale" ||
     command.verb === "set" ||
+    command.verb === "patch" ||
     command.verb === "delete" ||
     command.verb === "apply"
   ) {

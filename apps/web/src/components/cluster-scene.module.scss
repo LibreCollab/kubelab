@@ -7,7 +7,7 @@
   flex-direction: column;
   width: min(420px, calc(100vw - 2rem));
   overflow: hidden;
-  background: #121620;
+  background: var(--color-surface);
   border: 1px solid var(--color-accent-strong);
   border-radius: 3px;
   box-shadow:

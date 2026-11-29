@@ -1038,4 +1038,43 @@ spec:
     engine.step();
     expect(engine.execute("kubectl get job manual-run").output).toContain("1/1");
   });
+
+  it("blocks prototype pollution, identity mutation, and invalid indices in kubectl patch and preserves Node status on edit/apply", () => {
+    const engine = createEngine();
+    expect(engine.execute("kubectl run web --image=nginx --labels=app=web,old=1").ok).toBe(true);
+
+    // Reject __proto__ pollution and empty array indices
+    expect(
+      engine.execute(
+        `kubectl patch pod web --type=json -p '[{"op":"add","path":"/__proto__/polluted","value":true}]'`,
+      ).ok,
+    ).toBe(false);
+    expect(
+      engine.execute(
+        `kubectl patch pod web --type=json -p '[{"op":"remove","path":"/spec/containers/"}]'`,
+      ).ok,
+    ).toBe(false);
+    expect(
+      engine.execute(
+        `kubectl patch pod web --type=json -p '[{"op":"replace","path":"/metadata/name","value":"other"}]'`,
+      ).ok,
+    ).toBe(false);
+
+    // RFC 7396 null deletion removes label key
+    expect(
+      engine.execute(`kubectl patch pod web -p '{"metadata":{"labels":{"old":null}}}'`).ok,
+    ).toBe(true);
+    expect(engine.store.get<Pod>("Pod", "web")?.metadata.labels.old).toBeUndefined();
+
+    // Edit + re-apply a Node without crashing on tick
+    const editedNode = engine.execute("kubectl edit node/node-1");
+    expect(editedNode.ok).toBe(true);
+    expect(engine.execute("kubectl apply -f node-node-1.yaml").ok).toBe(true);
+    engine.step();
+    expect(engine.execute("kubectl get nodes").output).toContain("Ready");
+
+    // SimEngine.inspect rejects mutating commands
+    expect(engine.inspect("kubectl delete pod web").ok).toBe(false);
+    expect(engine.store.get<Pod>("Pod", "web")).toBeDefined();
+  });
 });

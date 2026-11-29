@@ -51,7 +51,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.9rem clamp(1rem, 5vw, 3rem);
-  background: rgb(23 25 35 / 85%);
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
   border-bottom: 1px solid var(--color-border);
   backdrop-filter: blur(14px);
 }

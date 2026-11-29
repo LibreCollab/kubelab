@@ -1,6 +1,12 @@
 import { parseAllDocuments, stringify as stringifyYaml } from "yaml";
 import type { ParsedCommand } from "../kubectl";
-import type { CommandResult, KubeApplication, KubeHelmRelease, KubeService } from "../types";
+import type {
+  CommandResult,
+  KubeApplication,
+  KubeHelmRelease,
+  KubeNode,
+  KubeService,
+} from "../types";
 import type { EngineContext } from "./context";
 import { encodeBase64, formatTable, hashString, mergeManifest, normalizeManifest } from "./helpers";
 
@@ -74,6 +80,12 @@ export function executeApply(
         raw.status ??= { phase: "Available" };
       } else if (kind === "Namespace") {
         raw.status ??= { phase: "Active" };
+      } else if (kind === "Node") {
+        const existingNode = ctx.store.get<KubeNode>("Node", name, "");
+        raw.status ??= existingNode?.status ?? {
+          ready: true,
+          allocatable: { cpu: "4", memory: "8Gi" },
+        };
       } else if (kind === "Service") {
         const spec = raw.spec as Record<string, unknown> | undefined;
         if (spec !== undefined) {

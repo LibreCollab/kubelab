@@ -541,7 +541,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-rolling",
     "kcna-orchestration",
-    "Given Deployment YAML `strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }`, which strategy replaces Pods gradually without losing capacity?",
+    "Given Deployment YAML `strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }`, which strategy replaces Pods gradually without losing capacity?",
     "RollingUpdate",
     ["Recreate", "NodePort", "Immutable"],
     "RollingUpdate replaces Pods incrementally with surge and availability limits.",
@@ -889,7 +889,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-ingress-path",
     "kcna-delivery",
-    "Given Ingress YAML `rules: [{ host: app.example.com, path: /api, backend: { service: { name: web, port: { number: 80 } } } }]`, what traffic does it route?",
+    "Given Ingress YAML `rules: [{ host: app.example.com, http: { paths: [{ path: /api, pathType: Prefix, backend: { service: { name: web, port: { number: 80 } } } }] } }]`, what traffic does it route?",
     "Requests under /api to Service web",
     ["All DNS queries to web", "Only HTTPS to the API server", "Node metrics to web"],
     "The rule matches the path and forwards to the named Service and port.",

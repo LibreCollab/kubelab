@@ -14,6 +14,7 @@ export function guardLessonCommand(input: string, checks: LessonCheck[]): Lesson
 
   if (
     "error" in parsed ||
+    ("dryRun" in parsed && parsed.dryRun === "client") ||
     parsed.verb === "help" ||
     parsed.verb === "get" ||
     parsed.verb === "exec" ||
@@ -22,7 +23,8 @@ export function guardLessonCommand(input: string, checks: LessonCheck[]): Lesson
     parsed.verb === "helm" ||
     parsed.verb === "argocd" ||
     parsed.verb === "kustomize" ||
-    parsed.verb === "apply"
+    parsed.verb === "apply" ||
+    parsed.verb === "edit"
   ) {
     return { ok: true };
   }

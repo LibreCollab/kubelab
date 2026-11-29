@@ -213,6 +213,10 @@ function matchesCommand(
   check: Extract<LessonCheck, { type: "command" }>,
   command: ParsedCommand,
 ): boolean {
+  if ("dryRun" in command && command.dryRun === "client") {
+    return false;
+  }
+
   if (command.verb !== check.verb) {
     return false;
   }

@@ -344,13 +344,17 @@ export function parseAuth(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
 
     if (token === "--as" || token.startsWith("--as=")) {
       const value = token === "--as" ? flagArgument(tokens, index) : token.slice("--as=".length);
-      if (value === undefined) {
+      if (value === undefined || value.length === 0) {
         return { error: "flag needs an argument: --as" };
       }
       as = value;
@@ -409,7 +413,7 @@ export function parseTarget(
     }
 
     if (token === "-n" || token === "--namespace") {
-      const value = tokens[index + 1];
+      const value = flagArgument(tokens, index);
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
@@ -419,7 +423,11 @@ export function parseTarget(
     }
 
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
 
