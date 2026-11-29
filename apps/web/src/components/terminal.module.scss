@@ -2,7 +2,7 @@
   height: clamp(240px, 30vh, 360px);
   padding: 0.75rem;
   overflow: hidden;
-  background: #10131b;
+  background: var(--color-terminal-bg);
   border-top: 1px solid var(--color-border);
 }
 

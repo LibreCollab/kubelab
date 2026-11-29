@@ -1,5 +1,5 @@
 import { FitAddon } from "@xterm/addon-fit";
-import { Terminal as XTerm } from "@xterm/xterm";
+import { type ITheme, Terminal as XTerm } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef } from "react";
 
@@ -16,6 +16,48 @@ export interface TerminalProps {
 }
 
 const FONT_FAMILY = '"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace';
+
+const DARK_THEME: ITheme = {
+  background: "#10131b",
+  foreground: "#edf2f7",
+  cursor: "#4ad99b",
+  cursorAccent: "#10131b",
+  selectionBackground: "#2d3748",
+  black: "#171923",
+  brightBlack: "#718096",
+  green: "#4ad99b",
+  yellow: "#f1c40f",
+  red: "#ff2d55",
+  blue: "#5ac8fa",
+  magenta: "#bb86fc",
+  cyan: "#5ac8fa",
+  white: "#edf2f7",
+};
+
+const LIGHT_THEME: ITheme = {
+  background: "#f3f7f4",
+  foreground: "#141b17",
+  cursor: "#08744b",
+  cursorAccent: "#f3f7f4",
+  selectionBackground: "#cbd8d0",
+  selectionForeground: "#141b17",
+  black: "#141b17",
+  brightBlack: "#4b5d54",
+  green: "#08744b",
+  yellow: "#8a5400",
+  red: "#c22f2f",
+  blue: "#086e90",
+  magenta: "#6b3fa0",
+  cyan: "#086e90",
+  white: "#4b5d54",
+};
+
+function currentTerminalTheme(): ITheme {
+  if (typeof document !== "undefined" && document.documentElement.dataset.theme === "light") {
+    return LIGHT_THEME;
+  }
+  return DARK_THEME;
+}
 
 function plainOutput(text: string): string {
   let output = "";
@@ -66,21 +108,7 @@ export function Terminal({
       fontSize: 13,
       lineHeight: 1.4,
       scrollback: 2000,
-      theme: {
-        background: "#10131b",
-        foreground: "#edf2f7",
-        cursor: "#4ad99b",
-        selectionBackground: "#2d3748",
-        black: "#171923",
-        brightBlack: "#718096",
-        green: "#4ad99b",
-        yellow: "#f1c40f",
-        red: "#ff2d55",
-        blue: "#5ac8fa",
-        magenta: "#bb86fc",
-        cyan: "#5ac8fa",
-        white: "#edf2f7",
-      },
+      theme: currentTerminalTheme(),
     });
 
     const fitAddon = new FitAddon();
@@ -105,7 +133,7 @@ export function Terminal({
     const history = new CommandHistory();
     const editor = new LineEditor();
 
-    const promptText = () => `\x1b[38;2;74;217;155m${promptRef.current}\x1b[0m `;
+    const promptText = () => `\x1b[32m${promptRef.current}\x1b[0m `;
 
     let stopFollow: (() => void) | undefined;
 
@@ -319,10 +347,21 @@ export function Terminal({
     });
     observer.observe(container);
 
+    const themeObserver = new MutationObserver(() => {
+      if (!disposed) {
+        terminal.options.theme = currentTerminalTheme();
+      }
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
     return () => {
       disposed = true;
       stopFollow?.();
       observer.disconnect();
+      themeObserver.disconnect();
       dataSubscription.dispose();
       terminal.dispose();
       container.replaceChildren();

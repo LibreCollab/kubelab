@@ -3,6 +3,7 @@
 
   /* CodeChem palette */
   --color-bg: #171923;
+  --color-terminal-bg: #10131b;
   --color-bg-elevated: #1b1e29;
   --color-surface: #1e2430;
   --color-surface-2: #252a3a;
@@ -45,6 +46,7 @@
   color-scheme: light;
 
   --color-bg: #f3f7f4;
+  --color-terminal-bg: #f3f7f4;
   --color-bg-elevated: #fff;
   --color-surface: #fff;
   --color-surface-2: #e8f0eb;
