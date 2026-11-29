@@ -1,4 +1,4 @@
-import { normalizeResource, tokenize } from "./kubectl/lexer";
+import { normalizeResource, tokenizeStrict } from "./kubectl/lexer";
 import {
   parseAuth,
   parseExec,
@@ -32,7 +32,10 @@ export {
 } from "./kubectl/types";
 
 export function parseCommand(input: string): ParsedCommand | ParseError {
-  const tokens = tokenize(input);
+  const tokens = tokenizeStrict(input);
+  if ("error" in tokens) {
+    return tokens;
+  }
   if (tokens[0] === "helm") {
     return parseHelm(tokens);
   }
@@ -43,7 +46,10 @@ export function parseCommand(input: string): ParsedCommand | ParseError {
 }
 
 export function parseKubectl(input: string): ParsedCommand | ParseError {
-  const tokens = tokenize(input);
+  const tokens = tokenizeStrict(input);
+  if ("error" in tokens) {
+    return tokens;
+  }
 
   if (tokens.length === 0) {
     return { verb: "help" };

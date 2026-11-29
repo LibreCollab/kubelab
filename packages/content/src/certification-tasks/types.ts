@@ -32,12 +32,14 @@ export const describe = (
   label: string,
   resource: string,
   name: string,
+  namespace?: string,
 ): Record<string, unknown> => ({
   type: "command",
   label,
   verb: "describe",
   resource,
   name,
+  ...(namespace === undefined ? {} : { namespace }),
 });
 
 export const deploymentManifest = (

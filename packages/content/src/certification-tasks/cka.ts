@@ -997,7 +997,8 @@ spec:
     id: "cka-rollback-drill",
     title: "Rollback drill",
     unit: "workloads",
-    instruction: "Update the Deployment, then roll back to the original image.",
+    instruction:
+      "Update the web Deployment image to nginx:1.27, then roll back to the original image.",
     scenario: scenario({ "deployment.yaml": deploymentManifest("web", 2, "nginx:1.26") }),
     checks: [
       {

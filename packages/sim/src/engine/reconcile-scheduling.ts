@@ -196,29 +196,51 @@ export function applyLimitRangeDefaults(ctx: EngineContext, pod: Pod): Pod {
   if (limitRanges.length === 0) {
     return pod;
   }
-  const defaults = limitRanges.flatMap((range) =>
-    range.spec.limits
-      .filter((limit) => limit.type === "Container")
-      .map((limit) => limit.defaultRequest),
+  const containerLimits = limitRanges.flatMap((range) =>
+    range.spec.limits.filter((limit) => limit.type === "Container"),
   );
-  const cpu = defaults.find((request) => request?.cpu !== undefined)?.cpu;
-  const memory = defaults.find((request) => request?.memory !== undefined)?.memory;
+  const defaultReqCpu = containerLimits.find((limit) => limit.defaultRequest?.cpu !== undefined)
+    ?.defaultRequest?.cpu;
+  const defaultReqMem = containerLimits.find((limit) => limit.defaultRequest?.memory !== undefined)
+    ?.defaultRequest?.memory;
+  const defaultLimCpu = containerLimits.find((limit) => limit.default?.cpu !== undefined)?.default
+    ?.cpu;
+  const defaultLimMem = containerLimits.find((limit) => limit.default?.memory !== undefined)
+    ?.default?.memory;
   let changed = false;
   const containers = pod.spec.containers.map((container) => {
     const requests = container.resources?.requests;
-    if (requests?.cpu !== undefined && requests.memory !== undefined) {
+    const limits = container.resources?.limits;
+    const addReqCpu = requests?.cpu === undefined && defaultReqCpu !== undefined;
+    const addReqMem = requests?.memory === undefined && defaultReqMem !== undefined;
+    const addLimCpu = limits?.cpu === undefined && defaultLimCpu !== undefined;
+    const addLimMem = limits?.memory === undefined && defaultLimMem !== undefined;
+    if (!addReqCpu && !addReqMem && !addLimCpu && !addLimMem) {
       return container;
     }
     changed = true;
+    const nextRequests =
+      requests !== undefined || addReqCpu || addReqMem
+        ? {
+            ...(addReqCpu ? { cpu: defaultReqCpu } : {}),
+            ...(addReqMem ? { memory: defaultReqMem } : {}),
+            ...requests,
+          }
+        : undefined;
+    const nextLimits =
+      limits !== undefined || addLimCpu || addLimMem
+        ? {
+            ...(addLimCpu ? { cpu: defaultLimCpu } : {}),
+            ...(addLimMem ? { memory: defaultLimMem } : {}),
+            ...limits,
+          }
+        : undefined;
     return {
       ...container,
       resources: {
         ...container.resources,
-        requests: {
-          ...(requests?.cpu === undefined && cpu !== undefined ? { cpu } : {}),
-          ...(requests?.memory === undefined && memory !== undefined ? { memory } : {}),
-          ...requests,
-        },
+        ...(nextRequests === undefined ? {} : { requests: nextRequests }),
+        ...(nextLimits === undefined ? {} : { limits: nextLimits }),
       },
     };
   });
@@ -237,7 +259,7 @@ export function podSecurityViolation(ctx: EngineContext, pod: Pod): string | und
     if (pod.spec.securityContext?.runAsNonRoot !== true) {
       return 'violates PodSecurity "restricted": runAsNonRoot=true is required';
     }
-    for (const container of pod.spec.containers) {
+    for (const container of [...(pod.spec.initContainers ?? []), ...pod.spec.containers]) {
       if (container.securityContext?.allowPrivilegeEscalation !== false) {
         return `violates PodSecurity "restricted": container ${container.name} must disable privilege escalation`;
       }
@@ -360,6 +382,10 @@ export function podFitsNode(ctx: EngineContext, node: KubeNode, pod: Pod): boole
     if (constraint.whenUnsatisfiable !== "DoNotSchedule") {
       continue;
     }
+    const candidateValue = node.metadata.labels[constraint.topologyKey];
+    if (candidateValue === undefined) {
+      return false;
+    }
     const counts = new Map<string, number>();
     for (const candidateNode of nodeByName.values()) {
       if (!candidateNode.status.ready) {
@@ -375,10 +401,11 @@ export function podFitsNode(ctx: EngineContext, node: KubeNode, pod: Pod): boole
         continue;
       }
       const candidateNode = nodeByName.get(candidate.spec.nodeName ?? "");
-      const value = candidateNode?.metadata.labels[constraint.topologyKey] ?? "";
-      counts.set(value, (counts.get(value) ?? 0) + 1);
+      const value = candidateNode?.metadata.labels[constraint.topologyKey];
+      if (value !== undefined) {
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
     }
-    const candidateValue = node.metadata.labels[constraint.topologyKey] ?? "";
     const candidateCount = counts.get(candidateValue) ?? 0;
     const allCounts = [...counts.values()];
     const min = allCounts.length === 0 ? 0 : Math.min(...allCounts);

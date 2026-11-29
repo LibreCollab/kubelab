@@ -988,7 +988,8 @@ spec:
     id: "ckad-rollout-check",
     title: "Rollout check",
     unit: "workloads",
-    instruction: "Update the image and confirm the rollout reaches the new revision.",
+    instruction:
+      "Update the web Deployment image to nginx:1.27 and confirm the rollout reaches the new revision.",
     scenario: scenario({ "deployment.yaml": deploymentManifest("web", 2, "nginx:1.26") }),
     checks: [
       {
@@ -1403,10 +1404,10 @@ spec:
   },
   {
     id: "ckad-obs-logs-container",
-    title: "Observability: inspect container logs and metrics",
+    title: "Observability: inspect container logs and Pod details",
     unit: "observability",
     instruction:
-      "Apply the web Pod manifest, inspect its logs, and check resource usage with kubectl top.",
+      "Apply the metrics-web Pod manifest, inspect its logs, and describe the Pod details.",
     scenario: scenario({
       "fix.yaml": `apiVersion: v1
 kind: Pod

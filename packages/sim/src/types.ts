@@ -182,6 +182,8 @@ export interface PodTemplate {
   labels: Record<string, string>;
   containers: ContainerSpec[];
   initContainers?: ContainerSpec[];
+  serviceAccountName?: string;
+  volumes?: Pod["spec"]["volumes"];
   affinity?: Pod["spec"]["affinity"];
   topologySpreadConstraints?: TopologySpreadConstraint[];
   nodeSelector?: Record<string, string>;

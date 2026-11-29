@@ -652,6 +652,7 @@ function getDaemonSets(
     return notFound("daemonsets.apps", command.name);
   }
   const rows = items
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -686,6 +687,7 @@ function getStatefulSets(
     return notFound("statefulsets.apps", command.name);
   }
   const rows = items
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -712,6 +714,7 @@ function getJobs(
     return notFound("jobs.batch", command.name);
   }
   const rows = items
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => {
       const status =
@@ -749,11 +752,14 @@ function getCronJobs(
     return notFound("cronjobs.batch", command.name);
   }
   const rows = items
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => {
       const active = ctx.store
         .list<KubeJob>("Job", item.metadata.namespace)
-        .filter((job) => job.metadata.labels.cronjob === item.metadata.name).length;
+        .filter(
+          (job) => job.metadata.labels.cronjob === item.metadata.name && job.status.active > 0,
+        ).length;
       return [
         command.allNamespaces
           ? `${item.metadata.namespace}/${item.metadata.name}`
@@ -794,6 +800,7 @@ function getResourceQuotas(
     return notFound("resourcequotas", command.name);
   }
   const rows = items
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -828,6 +835,7 @@ function getLimitRanges(
     return notFound("limitranges", command.name);
   }
   const rows = items
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -861,6 +869,7 @@ function getPodDisruptionBudgets(
     return notFound("poddisruptionbudgets", command.name);
   }
   const rows = items
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -1014,6 +1023,7 @@ function getSimple(
   }
 
   const rows = objects
+    .filter((object) => matchesLabels(object.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((object) => [
       command.allNamespaces && !clusterScoped
@@ -1023,7 +1033,7 @@ function getSimple(
     ]);
 
   if (rows.length === 0) {
-    return noResources(ctx, command);
+    return clusterScoped ? { ok: true, output: "No resources found." } : noResources(ctx, command);
   }
 
   return { ok: true, output: formatTable(["NAME", "AGE"], rows) };
@@ -1044,6 +1054,7 @@ function getStorageClasses(
   }
 
   const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       item.metadata.name,
@@ -1082,6 +1093,7 @@ function getPersistentVolumes(
   }
 
   const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       item.metadata.name,
@@ -1140,6 +1152,7 @@ function getPersistentVolumeClaims(
   }
 
   const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -1184,6 +1197,7 @@ function getNetworkPolicies(
   }
 
   const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -1225,6 +1239,7 @@ function getRoleBindings(
   }
 
   const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       command.allNamespaces
@@ -1256,12 +1271,17 @@ function getNamespaces(
   }
 
   const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => [
       item.metadata.name,
       item.status.phase,
       `${Math.max(0, ctx.clock.tick - item.metadata.creationTick)}s`,
     ]);
+
+  if (rows.length === 0) {
+    return { ok: true, output: "No resources found." };
+  }
 
   return { ok: true, output: formatTable(["NAME", "STATUS", "AGE"], rows) };
 }
@@ -1288,6 +1308,7 @@ function getHorizontalPodAutoscalers(
   }
 
   const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
     .map((item) => {
       const status = item.status ?? {
@@ -1352,7 +1373,11 @@ function getEvents(
   }
 
   const rows = [...items]
-    .filter((item) => ctx.clock.tick - item.metadata.creationTick <= 300)
+    .filter(
+      (item) =>
+        ctx.clock.tick - item.metadata.creationTick <= 300 &&
+        matchesLabels(item.metadata.labels, command.selector),
+    )
     .sort((left, right) => right.metadata.creationTick - left.metadata.creationTick)
     .map((item) => [
       `${Math.max(0, ctx.clock.tick - item.metadata.creationTick)}s`,

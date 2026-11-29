@@ -781,4 +781,73 @@ spec:
     expect(filtered.output).toContain("node-a");
     expect(filtered.output).not.toContain("node-unlabeled");
   });
+
+  it("applies LimitRange default limits and enforces PodSecurity restricted on initContainers", () => {
+    const engine = new SimEngine();
+    engine.seed({
+      nodes: [{ name: "node-1" }],
+      objects: [
+        {
+          kind: "LimitRange",
+          metadata: { name: "defaults", namespace: "default" },
+          spec: {
+            limits: [
+              {
+                type: "Container",
+                default: { cpu: "500m", memory: "256Mi" },
+                defaultRequest: { cpu: "100m", memory: "64Mi" },
+              },
+            ],
+          },
+        },
+        {
+          kind: "Namespace",
+          metadata: {
+            name: "restricted",
+            labels: { "pod-security.kubernetes.io/enforce": "restricted" },
+          },
+          status: { phase: "Active" },
+        },
+        {
+          kind: "Pod",
+          metadata: { name: "bad-init", namespace: "restricted" },
+          spec: {
+            securityContext: {
+              runAsNonRoot: true,
+              seccompProfile: { type: "RuntimeDefault" },
+            },
+            initContainers: [{ name: "init", image: "busybox" }],
+            containers: [
+              {
+                name: "app",
+                image: "nginx",
+                securityContext: {
+                  allowPrivilegeEscalation: false,
+                  capabilities: { drop: ["ALL"] },
+                },
+              },
+            ],
+          },
+          status: { phase: "Pending" },
+        },
+      ],
+    });
+
+    expect(engine.execute("kubectl run limited --image=nginx").ok).toBe(true);
+    engine.step();
+    const limited = engine.store.get<Pod>("Pod", "limited");
+    expect(limited?.spec.containers[0]?.resources?.limits).toEqual({
+      cpu: "500m",
+      memory: "256Mi",
+    });
+    expect(limited?.spec.containers[0]?.resources?.requests).toEqual({
+      cpu: "100m",
+      memory: "64Mi",
+    });
+
+    // initContainer missing allowPrivilegeEscalation: false is rejected by restricted PSA
+    const badInit = engine.store.get<Pod>("Pod", "bad-init", "restricted");
+    expect(badInit?.spec.nodeName).toBeUndefined();
+    expect(badInit?.status.phase).toBe("Pending");
+  });
 });

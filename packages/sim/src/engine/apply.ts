@@ -33,7 +33,12 @@ export function executeApply(
 
     let parsed: unknown;
     try {
-      const documents = parseAllDocuments(content).map((document) => document.toJS());
+      const parsedDocs = parseAllDocuments(content);
+      const firstError = parsedDocs.find((document) => document.errors.length > 0)?.errors[0];
+      if (firstError !== undefined) {
+        return { ok: false, output: `error: failed to parse ${current}: ${firstError.message}` };
+      }
+      const documents = parsedDocs.map((document) => document.toJS());
       parsed = documents.length === 1 ? documents[0] : documents;
     } catch (error) {
       return {
@@ -66,6 +71,10 @@ export function executeApply(
       normalizeManifest(raw);
 
       if (kind === "Deployment") {
+        const spec = raw.spec as Record<string, unknown> | undefined;
+        if (spec !== undefined) {
+          spec.replicas ??= 1;
+        }
         raw.status ??= {
           replicas: 0,
           readyReplicas: 0,

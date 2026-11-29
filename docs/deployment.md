@@ -12,7 +12,7 @@ The org site (`LibreCollab/librecollab.org`) is already a GitHub Pages site
 with the apex custom domain `librecollab.org`. Kubelab is a **separate Pages
 site** with its own subdomain.
 
-1. Push to `develop` (or run the **Deploy to GitHub Pages** workflow manually).
+1. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually).
    The workflow builds `apps/web/dist`, copies `index.html` to `404.html` for
    SPA client routes, and deploys it.
 2. In this repository: **Settings → Pages → Build and deployment → Source:
@@ -41,8 +41,7 @@ SPA router renders the lesson.
 
 ## Branch and future backend
 
-The Pages workflow deploys from `develop`. When `main` becomes the production
-branch, update the workflow trigger. When the Go API lands, move the public
+The Pages workflow deploys from `main`. When the Go API lands, move the public
 deployment to the Hetzner VPS behind Envoy (or keep the static frontend on
 Pages and add an API subdomain with CORS; the self-hosted architecture prefers
 serving both from the Go binary behind Envoy).

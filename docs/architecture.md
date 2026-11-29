@@ -182,7 +182,8 @@ Argo CD, and Kustomize inspection are also simulated.
 MVP checks are **structured predicates** - no expression language (that was
 over-engineering for v1):
 
-1. **Pod checks** - namespace, name, image, labels, and phase, with a
+1. **Resource checks** (`pod`, `deployment`, `service`, `configmap`, `secret`,
+   `env`, `dns`, `ingress`) - declarative cluster-state predicates with a
    human-readable label rendered in the checkpoint list.
 2. **Command checks** - require that the learner actually executed a command
    (e.g. `kubectl get pods`) before the lesson can complete.

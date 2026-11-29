@@ -10,7 +10,7 @@ The scaffold matches the Lean v1 plan: pnpm workspace, Vite/React SPA, pure-TS
 sim engine, YAML/Markdown content, Go API with embedded SPA, Envoy + Compose,
 mise tasks, and CI. No new infrastructure was introduced.
 
-**Fixed:** 54 findings. **Deferred:** 9, all phase- or trigger-gated. No
+**Fixed:** 93 findings. **Deferred:** 6, all phase- or trigger-gated. No
 blocking issues.
 
 A second round ran the real UI in Chromium. It caught a duplicate `<h1>`, an
@@ -124,12 +124,9 @@ references in the docs.
 
 | Item | Why deferred | Trigger |
 |---|---|---|
-| `-o yaml` | Not used by current lessons; faking output would teach wrong behavior | First lesson that needs it |
 | Configurable rollout math (`maxSurge`/`maxUnavailable`) and complete revision history UI | The simulator now rolls incrementally with bounded surge and retains ReplicaSet history; exposing strategy knobs can wait | Lesson that teaches surge math |
 | OAuth, Postgres schema, XP/streak persistence | Phase 2; anonymous-first IndexedDB comes first | Phase 2 |
 | Envoy TLS, rate limits, tracing, access logs | Local scaffold runs plain HTTP; minimal config by design | Deployment to Hetzner |
-| CSP | xterm injects inline styles; needs nonces/hashes, not a blind header | Before public launch |
-| Markdown sanitization | Lesson content is in-repo and reviewed | User-authored content |
 | Storybook | No stable design-system surface yet; E2E is now in place | Trigger table in architecture §14 |
 | Pinned action SHAs / image digests | Supply-chain hardening not blocking pre-alpha | Public release |
 | Multi-arch images | Current host is x86_64 | ARM deployment |

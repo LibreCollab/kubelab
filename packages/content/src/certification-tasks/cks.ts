@@ -55,7 +55,7 @@ export const cksTaskSeeds: CertificationTaskSeed[] = [
     id: "cks-psa",
     title: "Restricted Pod Security",
     unit: "security",
-    instruction: "Inspect the restricted Namespace and harden the Pod.",
+    instruction: "Inspect the restricted Namespace and verify its Pod Security enforcement labels.",
     scenario: scenario({}, [
       {
         kind: "Namespace",
@@ -573,6 +573,7 @@ spec:
 kind: Pod
 metadata:
   name: web
+  namespace: restricted
 spec:
   securityContext:
     runAsNonRoot: true
@@ -603,11 +604,12 @@ spec:
       {
         type: "pod",
         label: "Restricted Pod running",
+        namespace: "restricted",
         name: "web",
         image: "nginx:1.27",
         phase: "Running",
       },
-      describe("Read the Pod", "pods", "web"),
+      describe("Read the Pod", "pods", "web", "restricted"),
     ],
   },
   {

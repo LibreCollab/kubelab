@@ -1077,4 +1077,79 @@ spec:
     expect(engine.inspect("kubectl delete pod web").ok).toBe(false);
     expect(engine.store.get<Pod>("Pod", "web")).toBeDefined();
   });
+
+  it("rejects malformed YAML, defaults Deployment replicas, forwards template serviceAccountName/volumes, handles escaped quotes, and filters get -l", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      files: {
+        "broken.yaml": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: [unclosed\n",
+        "deploy.yaml": `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      serviceAccountName: api-sa
+      volumes:
+        - name: cfg
+          configMap:
+            name: app-cfg
+      containers:
+        - name: api
+          image: nginx
+`,
+      },
+    });
+
+    // Rejects malformed YAML instead of silently applying
+    const badYaml = engine.execute("kubectl apply -f broken.yaml");
+    expect(badYaml.ok).toBe(false);
+    expect(badYaml.output).toContain("failed to parse broken.yaml");
+
+    // Defaults Deployment spec.replicas to 1 and forwards serviceAccountName + volumes
+    expect(engine.execute("kubectl apply -f deploy.yaml").ok).toBe(true);
+    engine.step();
+    engine.step();
+    const pods = engine.store.list<Pod>("Pod", "default");
+    expect(pods).toHaveLength(1);
+    expect(pods[0]?.spec.serviceAccountName).toBe("api-sa");
+    expect(pods[0]?.spec.volumes?.[0]?.name).toBe("cfg");
+
+    // Escaped quotes inside double-quoted JSON patch + unclosed quote error
+    expect(engine.execute('kubectl patch deploy api -p "{\\"spec\\":{\\"replicas\\":2}}"').ok).toBe(
+      true,
+    );
+    expect(engine.execute('kubectl get pods -l "app=api').ok).toBe(false);
+
+    // Label selector filtering on namespaces and empty cluster-scoped message
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "Namespace",
+          metadata: { name: "prod-ns", labels: { env: "prod" } },
+          status: { phase: "Active" },
+        },
+        {
+          kind: "Namespace",
+          metadata: { name: "dev-ns", labels: { env: "dev" } },
+          status: { phase: "Active" },
+        },
+      ],
+    });
+    const matchingNs = engine.execute("kubectl get namespaces -l env=prod");
+    expect(matchingNs.output).toContain("prod-ns");
+    expect(matchingNs.output).not.toContain("dev-ns");
+    expect(engine.execute("kubectl get namespaces -l env=missing").output).toBe(
+      "No resources found.",
+    );
+  });
 });

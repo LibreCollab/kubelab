@@ -7,7 +7,7 @@ import {
   type Pod,
 } from "@kubelab/sim";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ChangeScene } from "../lib/cluster-snapshot";
 import styles from "./cluster-scene.module.scss";
@@ -94,33 +94,22 @@ function PodRow({ pods }: { pods: Pod[] }) {
 
 export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) {
   const reduceMotion = useReducedMotion();
-  const framesRef = useRef(scene.frames);
-  framesRef.current = scene.frames;
   const [frameIndex, setFrameIndex] = useState(() => Math.min(1, scene.frames.length - 1));
   const [replayKey, setReplayKey] = useState(0);
 
   useEffect(() => {
     void replayKey;
-    let interval: number | undefined;
-    const start = window.setTimeout(() => {
-      interval = window.setInterval(() => {
-        setFrameIndex((index) => {
-          const next = Math.min(index + 1, framesRef.current.length - 1);
-          if (next >= framesRef.current.length - 1 && interval !== undefined) {
-            window.clearInterval(interval);
-            interval = undefined;
-          }
-          return next;
-        });
-      }, 1_100);
-    }, 380);
+    if (frameIndex >= scene.frames.length - 1) {
+      return;
+    }
+    const delay = frameIndex === 0 ? 380 : 1_100;
+    const timer = window.setTimeout(() => {
+      setFrameIndex((index) => Math.min(index + 1, scene.frames.length - 1));
+    }, delay);
     return () => {
-      window.clearTimeout(start);
-      if (interval !== undefined) {
-        window.clearInterval(interval);
-      }
+      window.clearTimeout(timer);
     };
-  }, [replayKey]);
+  }, [frameIndex, scene.frames.length, replayKey]);
 
   const frame = scene.frames[Math.min(frameIndex, scene.frames.length - 1)];
   const initial = scene.frames[0];

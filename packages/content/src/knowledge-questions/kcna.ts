@@ -541,7 +541,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-rolling",
     "kcna-orchestration",
-    "Given Deployment YAML `strategy: { rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }`, which strategy replaces Pods gradually without losing capacity?",
+    "Given Deployment YAML configuring `maxSurge: 1` and `maxUnavailable: 0`, which strategy type replaces Pods gradually without losing capacity?",
     "RollingUpdate",
     ["Recreate", "NodePort", "Immutable"],
     "RollingUpdate replaces Pods incrementally with surge and availability limits.",

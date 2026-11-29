@@ -9,13 +9,33 @@ export function parseOutput(value: string): OutputFormat | undefined {
 }
 
 export function tokenize(input: string): string[] {
+  const result = tokenizeStrict(input);
+  return "error" in result ? [] : result;
+}
+
+export function tokenizeStrict(input: string): string[] | ParseError {
   const tokens: string[] = [];
   let current = "";
   let quote: string | null = null;
   let hasToken = false;
+  const trimmed = input.trim();
 
-  for (const char of input.trim()) {
+  for (let index = 0; index < trimmed.length; index += 1) {
+    const char = trimmed[index];
+    if (char === undefined) {
+      continue;
+    }
+
     if (quote !== null) {
+      if (quote === '"' && char === "\\" && index + 1 < trimmed.length) {
+        const next = trimmed[index + 1];
+        if (next === '"' || next === "\\") {
+          current += next;
+          index += 1;
+          hasToken = true;
+          continue;
+        }
+      }
       if (char === quote) {
         quote = null;
       } else {
@@ -42,6 +62,10 @@ export function tokenize(input: string): string[] {
 
     current += char;
     hasToken = true;
+  }
+
+  if (quote !== null) {
+    return { error: "unclosed quote in command" };
   }
 
   if (hasToken) {

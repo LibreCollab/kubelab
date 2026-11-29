@@ -445,6 +445,7 @@ export function ClusterMap({
                             type="button"
                             className={styles.inspectorTab}
                             data-active={inspectTab === "describe"}
+                            aria-pressed={inspectTab === "describe"}
                             onClick={() => setInspectTab("describe")}
                           >
                             Describe
@@ -454,6 +455,7 @@ export function ClusterMap({
                               type="button"
                               className={styles.inspectorTab}
                               data-active={inspectTab === "logs"}
+                              aria-pressed={inspectTab === "logs"}
                               onClick={() => setInspectTab("logs")}
                             >
                               Logs
@@ -486,22 +488,8 @@ export function ClusterMap({
                       const assigned = pods.filter(
                         (pod) => pod.spec.nodeName === node.metadata.name,
                       ).length;
-                      return (
-                        <button
-                          key={node.metadata.name}
-                          type="button"
-                          className={styles.node}
-                          data-testid={`cluster-node-${node.metadata.name}`}
-                          data-state={node.status.ready ? "ready" : "not-ready"}
-                          onClick={() =>
-                            engine !== undefined &&
-                            selectResource({
-                              resource: "node",
-                              name: node.metadata.name,
-                              namespace: "",
-                            })
-                          }
-                        >
+                      const nodeBody = (
+                        <>
                           <span className={styles.nodeDot} aria-hidden="true" />
                           <span className={styles.nodeName}>{node.metadata.name}</span>
                           <span className={styles.nodeMeta}>
@@ -511,6 +499,36 @@ export function ClusterMap({
                           <span className={styles.srOnly}>
                             {node.status.ready ? "Ready" : "Not ready"}
                           </span>
+                        </>
+                      );
+                      if (engine === undefined) {
+                        return (
+                          <div
+                            key={node.metadata.name}
+                            className={styles.node}
+                            data-testid={`cluster-node-${node.metadata.name}`}
+                            data-state={node.status.ready ? "ready" : "not-ready"}
+                          >
+                            {nodeBody}
+                          </div>
+                        );
+                      }
+                      return (
+                        <button
+                          key={node.metadata.name}
+                          type="button"
+                          className={styles.node}
+                          data-testid={`cluster-node-${node.metadata.name}`}
+                          data-state={node.status.ready ? "ready" : "not-ready"}
+                          onClick={() =>
+                            selectResource({
+                              resource: "node",
+                              name: node.metadata.name,
+                              namespace: "",
+                            })
+                          }
+                        >
+                          {nodeBody}
                         </button>
                       );
                     })}

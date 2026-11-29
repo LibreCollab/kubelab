@@ -290,16 +290,42 @@ export function normalizeEnvFrom(containers: unknown): void {
 }
 
 export function normalizePodTemplate(template: Record<string, unknown>): void {
-  const podSpec = template.spec as Record<string, unknown> | undefined;
+  const existingLabels =
+    typeof template.labels === "object" &&
+    template.labels !== null &&
+    !Array.isArray(template.labels)
+      ? (template.labels as Record<string, string>)
+      : {};
+  const metadata =
+    typeof template.metadata === "object" &&
+    template.metadata !== null &&
+    !Array.isArray(template.metadata)
+      ? (template.metadata as { labels?: Record<string, string> })
+      : undefined;
+  const podSpec =
+    typeof template.spec === "object" && template.spec !== null && !Array.isArray(template.spec)
+      ? (template.spec as Record<string, unknown>)
+      : undefined;
+
+  if (metadata !== undefined) {
+    template.labels = {
+      ...existingLabels,
+      ...(typeof metadata.labels === "object" && metadata.labels !== null ? metadata.labels : {}),
+    };
+    delete template.metadata;
+  } else if (podSpec !== undefined) {
+    template.labels = existingLabels;
+  }
+
   if (podSpec !== undefined) {
-    const metadata = template.metadata as { labels?: Record<string, string> } | undefined;
-    template.labels = metadata?.labels ?? {};
     for (const [key, value] of Object.entries(podSpec)) {
       template[key] = value;
     }
     delete template.spec;
-    delete template.metadata;
+  } else if ("spec" in template) {
+    delete template.spec;
   }
+
   normalizeEnvFrom(template.containers);
 }
 
@@ -429,7 +455,13 @@ export function hpaTarget(
         };
       }
     } else if (metric.type === "External") {
-      const target = Number(metric.target.averageValue);
+      const externalMetric = metric as {
+        target?: { averageValue?: string };
+        external?: { target?: { averageValue?: string } };
+      };
+      const rawValue =
+        externalMetric.external?.target?.averageValue ?? externalMetric.target?.averageValue;
+      const target = rawValue === undefined ? Number.NaN : Number(rawValue);
       if (!Number.isNaN(target) && target > 0) {
         return { resource: "external", target };
       }

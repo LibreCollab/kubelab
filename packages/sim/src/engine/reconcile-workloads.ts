@@ -113,12 +113,16 @@ export function reconcileJobs(ctx: EngineContext): void {
     const completions = job.spec.completions ?? 1;
     const parallelism = job.spec.parallelism ?? 1;
     const succeeded = currentPods.filter((pod) => pod.status.phase === "Succeeded").length;
+    const failed = currentPods.filter((pod) => pod.status.phase === "Failed").length;
     let active = currentPods.filter(
       (pod) => pod.status.phase === "Pending" || pod.status.phase === "Running",
     ).length;
 
     if (succeeded < completions && active < parallelism) {
-      const createCount = Math.min(parallelism - active, completions - succeeded - active);
+      const createCount = Math.max(
+        0,
+        Math.min(parallelism - active, completions - succeeded - active),
+      );
       for (let index = 0; index < createCount; index += 1) {
         createWorkloadPod(
           ctx,
@@ -137,6 +141,7 @@ export function reconcileJobs(ctx: EngineContext): void {
         ...job.status,
         active,
         succeeded,
+        failed,
         startTick: job.status.startTick ?? tick,
         ...(succeeded >= completions ? { completionTick: job.status.completionTick ?? tick } : {}),
       },
@@ -261,6 +266,10 @@ function createWorkloadPod(
       ...(template.initContainers === undefined
         ? {}
         : { initContainers: template.initContainers.map((container) => ({ ...container })) }),
+      ...(template.serviceAccountName === undefined
+        ? {}
+        : { serviceAccountName: template.serviceAccountName }),
+      ...(template.volumes === undefined ? {} : { volumes: structuredClone(template.volumes) }),
       ...(template.affinity === undefined ? {} : { affinity: template.affinity }),
       ...(template.topologySpreadConstraints === undefined
         ? {}
@@ -456,6 +465,12 @@ export function reconcileReplicaSets(ctx: EngineContext): void {
                     ...container,
                   })),
                 }),
+            ...(replicaSet.spec.template.serviceAccountName === undefined
+              ? {}
+              : { serviceAccountName: replicaSet.spec.template.serviceAccountName }),
+            ...(replicaSet.spec.template.volumes === undefined
+              ? {}
+              : { volumes: structuredClone(replicaSet.spec.template.volumes) }),
             ...(replicaSet.spec.template.affinity === undefined
               ? {}
               : { affinity: replicaSet.spec.template.affinity }),

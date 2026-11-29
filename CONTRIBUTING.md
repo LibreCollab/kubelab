@@ -56,8 +56,9 @@ Rules:
   `packages/content/src/schema.ts`.
 - Lessons are auto-discovered from `packages/content/lessons/`; no index edit is
   needed. The `unit` must exist in `packages/content/src/curriculum.ts`.
-- Checks may be `pod` (cluster state), `command` (must be executed), or `quiz`
-  (multiple-choice knowledge check). Quiz `id`s and check labels must be unique
+- Checks may be `pod`, `command`, `deployment`, `service`, `configmap`,
+  `secret`, `env`, `dns`, `ingress`, or `quiz` (see `checkSchema` in
+  `packages/content/src/schema.ts`). Quiz `id`s and check labels must be unique
   per lesson.
 - The solution must be a real command the simulator supports, or a short
   explanation for quiz-only lessons.

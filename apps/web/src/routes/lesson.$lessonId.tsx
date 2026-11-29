@@ -186,7 +186,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
   }, [savedAnswers]);
 
   useEffect(() => {
-    void startLesson(lesson.id);
+    void startLesson(lesson.id).catch(() => undefined);
   }, [lesson.id, startLesson]);
 
   useEffect(() => {
@@ -285,7 +285,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
 
   useEffect(() => {
     if (allPassed && !completed) {
-      void completeLesson(lesson.id, lesson.xp);
+      void completeLesson(lesson.id, lesson.xp).catch(() => undefined);
     }
   }, [allPassed, completed, completeLesson, lesson.id, lesson.xp]);
 
@@ -293,7 +293,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
     editedAnswersRef.current = true;
     const next = { ...answers, [quizId]: index };
     setAnswers(next);
-    void saveAnswers(lesson.id, next);
+    void saveAnswers(lesson.id, next).catch(() => undefined);
   };
 
   const theoryHtml = useMemo(

@@ -179,7 +179,12 @@ export class SimEngine {
         ? (meta.labels as Record<string, string>)
         : {};
 
-    if (kind === "DaemonSet") {
+    if (kind === "Deployment") {
+      const spec = manifest.spec as Record<string, unknown> | undefined;
+      if (spec !== undefined) {
+        spec.replicas ??= 1;
+      }
+    } else if (kind === "DaemonSet") {
       manifest.status ??= { desiredNumberScheduled: 0, currentNumberScheduled: 0, numberReady: 0 };
     } else if (kind === "StatefulSet") {
       manifest.status ??= { replicas: 0, readyReplicas: 0 };

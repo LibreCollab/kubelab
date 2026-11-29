@@ -167,6 +167,7 @@ function LabExamSession({ trackId }: { trackId: string }) {
           setExam(loaded);
         }
       })
+      .catch(() => undefined)
       .finally(() => {
         if (active) {
           setLoadingExam(false);
@@ -245,7 +246,7 @@ function LabExamSession({ trackId }: { trackId: string }) {
       percent: next.percent,
       passed: next.passed,
       taskResults: next.taskResults.map(({ checks: _checks, ...task }) => task),
-    });
+    }).catch(() => undefined);
   }, [exam?.id, exam?.passingScore, phase, runtimes, trackId]);
 
   useEffect(() => {
