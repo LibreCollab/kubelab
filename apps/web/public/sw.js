@@ -37,7 +37,12 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", copy));
+            event.waitUntil(
+              caches
+                .open(CACHE_NAME)
+                .then((cache) => cache.put("/index.html", copy))
+                .catch(() => undefined),
+            );
           }
           return response;
         })
@@ -56,12 +61,21 @@ self.addEventListener("fetch", (event) => {
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            event.waitUntil(
+              caches
+                .open(CACHE_NAME)
+                .then((cache) => cache.put(request, copy))
+                .catch(() => undefined),
+            );
           }
           return response;
         })
         .catch(() => cached ?? new Response("Offline", { status: 503 }));
-      return cached ?? network;
+      if (cached !== undefined) {
+        event.waitUntil(network);
+        return cached;
+      }
+      return network;
     }),
   );
 });

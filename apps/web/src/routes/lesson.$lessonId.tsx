@@ -234,8 +234,13 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
     setScene(null);
   };
 
-  const followLogs = (input: string, write: (line: string) => void) =>
-    engine.followLogs(input, write);
+  const followLogs = (input: string, write: (line: string) => void) => {
+    const stop = engine.followLogs(input, write);
+    if (stop !== undefined) {
+      forceUpdate();
+    }
+    return stop;
+  };
 
   const execute = (input: string): string => {
     if (lesson.strict) {

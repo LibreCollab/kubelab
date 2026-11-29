@@ -106,10 +106,10 @@ function policiesFor(ctx: EngineContext, pod: Pod): KubeNetworkPolicy[] {
 }
 
 function policyType(policy: KubeNetworkPolicy, type: "Ingress" | "Egress"): boolean {
-  if (policy.spec.policyTypes !== undefined) {
+  if (policy.spec.policyTypes !== undefined && policy.spec.policyTypes.length > 0) {
     return policy.spec.policyTypes.includes(type);
   }
-  return type === "Ingress" ? policy.spec.ingress !== undefined : policy.spec.egress !== undefined;
+  return type === "Ingress" ? true : policy.spec.egress !== undefined;
 }
 
 function peerMatches(

@@ -114,5 +114,28 @@ describe("parseProgressBackup", () => {
       readinessSnapshots: [],
     });
     expect(() => parseProgressBackup(badLabExam)).toThrow("invalid lab exam attempt");
+
+    const badExamId = JSON.stringify({
+      version: 1,
+      exportedAt: "2026-11-29T00:00:00.000Z",
+      lessons: [],
+      meta: [],
+      examAttempts: [
+        {
+          id: "not-a-number",
+          trackId: "kcna",
+          completedAt: 100,
+          score: 10,
+          total: 20,
+          passed: false,
+          answers: {},
+          weakUnits: [],
+        },
+      ],
+      labExamAttempts: [],
+      reviewCards: [],
+      readinessSnapshots: [],
+    });
+    expect(() => parseProgressBackup(badExamId)).toThrow("invalid exam attempt");
   });
 });

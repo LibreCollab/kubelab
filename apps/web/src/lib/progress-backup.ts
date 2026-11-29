@@ -25,6 +25,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isOptionalFiniteNumber(value: unknown): boolean {
+  return value === undefined || (typeof value === "number" && Number.isFinite(value));
+}
+
 function isLessonRow(value: unknown): value is LessonProgress {
   if (!isRecord(value)) {
     return false;
@@ -32,9 +36,12 @@ function isLessonRow(value: unknown): value is LessonProgress {
   return (
     typeof value.lessonId === "string" &&
     (value.status === "in_progress" || value.status === "completed") &&
-    isRecord(value.answers) &&
+    isNumberRecord(value.answers) &&
     typeof value.xp === "number" &&
-    typeof value.updatedAt === "number"
+    Number.isFinite(value.xp) &&
+    typeof value.updatedAt === "number" &&
+    Number.isFinite(value.updatedAt) &&
+    isOptionalFiniteNumber(value.completedAt)
   );
 }
 
@@ -61,7 +68,9 @@ function isLabTaskResult(value: unknown): boolean {
     typeof value.unit === "string" &&
     typeof value.passed === "boolean" &&
     typeof value.passedChecks === "number" &&
-    typeof value.totalChecks === "number"
+    Number.isFinite(value.passedChecks) &&
+    typeof value.totalChecks === "number" &&
+    Number.isFinite(value.totalChecks)
   );
 }
 
@@ -77,17 +86,21 @@ function isReviewCard(value: unknown): value is ReviewCard {
     Number.isFinite(value.intervalDays) &&
     typeof value.lapses === "number" &&
     Number.isFinite(value.lapses) &&
-    (value.reps === undefined || (typeof value.reps === "number" && Number.isFinite(value.reps)))
+    isOptionalFiniteNumber(value.reps)
   );
 }
 
 function isExamAttempt(value: unknown): value is ExamAttempt {
   return (
     isRecord(value) &&
+    isOptionalFiniteNumber(value.id) &&
     typeof value.trackId === "string" &&
     typeof value.completedAt === "number" &&
+    Number.isFinite(value.completedAt) &&
     typeof value.score === "number" &&
+    Number.isFinite(value.score) &&
     typeof value.total === "number" &&
+    Number.isFinite(value.total) &&
     typeof value.passed === "boolean" &&
     isNumberRecord(value.answers) &&
     isStringArray(value.weakUnits)
@@ -97,11 +110,16 @@ function isExamAttempt(value: unknown): value is ExamAttempt {
 function isLabExamAttempt(value: unknown): value is LabExamAttempt {
   return (
     isRecord(value) &&
+    isOptionalFiniteNumber(value.id) &&
     typeof value.trackId === "string" &&
     typeof value.completedAt === "number" &&
+    Number.isFinite(value.completedAt) &&
     typeof value.score === "number" &&
+    Number.isFinite(value.score) &&
     typeof value.total === "number" &&
+    Number.isFinite(value.total) &&
     typeof value.percent === "number" &&
+    Number.isFinite(value.percent) &&
     typeof value.passed === "boolean" &&
     Array.isArray(value.taskResults) &&
     value.taskResults.every(isLabTaskResult)
@@ -111,10 +129,13 @@ function isLabExamAttempt(value: unknown): value is LabExamAttempt {
 function isReadinessSnapshot(value: unknown): value is ReadinessSnapshot {
   return (
     isRecord(value) &&
+    isOptionalFiniteNumber(value.id) &&
     typeof value.trackId === "string" &&
     typeof value.dateKey === "string" &&
     typeof value.score === "number" &&
-    typeof value.createdAt === "number"
+    Number.isFinite(value.score) &&
+    typeof value.createdAt === "number" &&
+    Number.isFinite(value.createdAt)
   );
 }
 

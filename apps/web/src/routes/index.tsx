@@ -270,6 +270,8 @@ export function HomePage() {
               type="file"
               accept="application/json,.json"
               className={styles.srOnly}
+              tabIndex={-1}
+              aria-hidden="true"
               aria-label="Import progress backup JSON"
               data-testid="import-progress-input"
               onChange={(event) => void handleImport(event)}

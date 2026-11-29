@@ -21,7 +21,11 @@ export function parseHelm(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
     if (token === "--set" || token.startsWith("--set=")) {
@@ -116,7 +120,11 @@ export function parseArgocd(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
     if (token.startsWith("-")) {

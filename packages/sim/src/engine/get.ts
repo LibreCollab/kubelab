@@ -205,9 +205,59 @@ function getYaml(
     horizontalpodautoscalers: { kind: "HorizontalPodAutoscaler" },
     events: { kind: "Event" },
   };
-  const target = resources[command.resource] ?? {
-    kind: ctx.customKind(command.resource),
-  };
+  if (command.resource === "endpoints") {
+    const services = command.name
+      ? [ctx.store.get<KubeService>("Service", command.name, command.namespace)].filter(
+          (service): service is KubeService => service !== undefined,
+        )
+      : ctx.store.list<KubeService>(
+          "Service",
+          command.allNamespaces ? undefined : command.namespace,
+        );
+    if (command.name !== undefined && services.length === 0) {
+      return notFound("endpoints", command.name);
+    }
+    const filteredServices = services
+      .filter((service) => matchesLabels(service.metadata.labels, command.selector))
+      .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name));
+    if (filteredServices.length === 0) {
+      return noResources(ctx, command);
+    }
+    const endpointObjects = filteredServices.map((service) => {
+      const readyPods = servicePods(ctx, service);
+      const ports = service.spec.ports.map((port) => ({ port: port.targetPort }));
+      return {
+        apiVersion: "v1",
+        kind: "Endpoints",
+        metadata: service.metadata,
+        subsets:
+          readyPods.length === 0
+            ? []
+            : [
+                {
+                  addresses: readyPods
+                    .filter((pod) => pod.status.podIP !== undefined)
+                    .map((pod) => ({ ip: pod.status.podIP })),
+                  ports,
+                },
+              ],
+      };
+    });
+    return {
+      ok: true,
+      output: endpointObjects.map((object) => stringifyYaml(object).trimEnd()).join("\n---\n"),
+    };
+  }
+
+  const known = resources[command.resource];
+  const custom = known === undefined ? ctx.customKind(command.resource) : undefined;
+  if (custom !== undefined && ctx.store.list(custom).length === 0) {
+    return {
+      ok: false,
+      output: `error: the server doesn't have a resource type "${command.resource}" in this lesson`,
+    };
+  }
+  const target = known ?? { kind: custom as string };
   const namespace = target.clusterScoped || command.allNamespaces ? undefined : command.namespace;
   const objects = command.name
     ? [
@@ -231,9 +281,10 @@ function getYaml(
   if (filtered.length === 0) {
     return {
       ok: true,
-      output: command.allNamespaces
-        ? "No resources found."
-        : `No resources found in ${command.namespace} namespace.`,
+      output:
+        target.clusterScoped || command.allNamespaces
+          ? "No resources found."
+          : `No resources found in ${command.namespace} namespace.`,
     };
   }
 

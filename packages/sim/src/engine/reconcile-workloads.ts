@@ -188,6 +188,7 @@ export function reconcileDaemonSets(ctx: EngineContext): void {
     for (const pod of pods) {
       if (pod.spec.nodeName === undefined || !nodeNames.has(pod.spec.nodeName)) {
         ctx.store.delete("Pod", pod.metadata.name, pod.metadata.namespace);
+        ctx.events.emit({ type: "pod.deleted", tick: ctx.clock.tick, pod });
       }
     }
 
@@ -225,6 +226,7 @@ export function reconcileStatefulSets(ctx: EngineContext): void {
       const index = Number(pod.metadata.labels["apps.kubernetes.io/pod-index"]);
       if (Number.isNaN(index) || index >= statefulSet.spec.replicas) {
         ctx.store.delete("Pod", pod.metadata.name, pod.metadata.namespace);
+        ctx.events.emit({ type: "pod.deleted", tick: ctx.clock.tick, pod });
       }
     }
 

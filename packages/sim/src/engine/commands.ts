@@ -454,6 +454,11 @@ export function executeExec(
   if (command.command === "env" || command.command === "printenv") {
     const container = pod.spec.containers[0];
     const resolvedEnv = new Map<string, string>();
+    for (const entry of container?.env ?? []) {
+      if (entry.source !== undefined) {
+        resolvedEnv.set(entry.name, entry.value);
+      }
+    }
     for (const source of container?.envFrom ?? []) {
       if (source.kind === "ConfigMap") {
         const configMap = ctx.store.get<KubeConfigMap>(
@@ -473,7 +478,9 @@ export function executeExec(
       }
     }
     for (const entry of container?.env ?? []) {
-      resolvedEnv.set(entry.name, entry.value);
+      if (entry.source === undefined) {
+        resolvedEnv.set(entry.name, entry.value);
+      }
     }
 
     if (command.command === "printenv") {
@@ -914,9 +921,24 @@ export function executeRollout(
   const current = currentReplicaSet(ctx.store, deployment);
   const desired = deployment.spec.replicas;
   const currentDesired = current?.spec.replicas ?? 0;
+  const oldPodsCount = replicaSetsFor(ctx.store, deployment)
+    .filter((replicaSet) => replicaSet.metadata.name !== current?.metadata.name)
+    .reduce((sum, replicaSet) => sum + replicaSetPods(ctx.store, replicaSet).length, 0);
 
-  if (ready === desired && pods.length === desired && currentDesired === desired) {
+  if (
+    ready === desired &&
+    pods.length === desired &&
+    currentDesired === desired &&
+    oldPodsCount === 0
+  ) {
     return { ok: true, output: `deployment "${command.name}" successfully rolled out` };
+  }
+
+  if (oldPodsCount > 0) {
+    return {
+      ok: true,
+      output: `Waiting for deployment "${command.name}" rollout to finish: ${oldPodsCount} old replicas are pending termination...`,
+    };
   }
 
   if (desired === 0) {
@@ -984,7 +1006,7 @@ export function executeAuth(
     ...ctx.store.list<KubeRoleBinding>("ClusterRoleBinding"),
   ]
     .filter((binding) =>
-      binding.subjects.some((subject) => {
+      (binding.subjects ?? []).some((subject) => {
         if (subject.kind === "ServiceAccount" && saMatch !== null) {
           const [, saNamespace, name] = saMatch;
           return (
@@ -1007,7 +1029,7 @@ export function executeAuth(
           ? ctx.store.get<KubeRole>("ClusterRole", binding.roleRef.name, "")
           : ctx.store.get<KubeRole>("Role", binding.roleRef.name, binding.metadata.namespace);
       return (
-        role?.rules.some(
+        (role?.rules ?? []).some(
           (rule) =>
             (rule.verbs.includes(command.subjectVerb) || rule.verbs.includes("*")) &&
             (rule.resources.includes(command.subjectResource) || rule.resources.includes("*")),
@@ -1139,6 +1161,7 @@ export function executeDelete(
       .list<Pod>("Pod", command.namespace)
       .filter((candidate) => candidate.metadata.labels[workload.label] === command.name)) {
       ctx.store.delete("Pod", pod.metadata.name, pod.metadata.namespace);
+      ctx.events.emit({ type: "pod.deleted", tick, pod });
     }
     ctx.store.delete(workload.kind, command.name, command.namespace);
     return {
@@ -1159,6 +1182,7 @@ export function executeDelete(
         .list<Pod>("Pod", command.namespace)
         .filter((candidate) => candidate.metadata.labels["job-name"] === job.metadata.name)) {
         ctx.store.delete("Pod", pod.metadata.name, pod.metadata.namespace);
+        ctx.events.emit({ type: "pod.deleted", tick, pod });
       }
       ctx.store.delete("Job", job.metadata.name, job.metadata.namespace);
     }
@@ -1405,6 +1429,14 @@ export function executePatch(
     return {
       ok: false,
       output: "error: patch cannot modify kind, metadata.name, or metadata.namespace",
+    };
+  }
+  if (updatedMeta.labels === undefined || updatedMeta.labels === null) {
+    updatedMeta.labels = {};
+  } else if (typeof updatedMeta.labels !== "object" || Array.isArray(updatedMeta.labels)) {
+    return {
+      ok: false,
+      output: "error: metadata.labels must be an object",
     };
   }
   updatedMeta.uid = object.metadata.uid;

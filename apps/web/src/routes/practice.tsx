@@ -160,7 +160,7 @@ export function PracticePage() {
       {weakDomains.length > 0 ? (
         <section className={styles.history}>
           <h2>Weak lab domains</h2>
-          <div className={styles.historyRow}>
+          <div className={styles.weakDomains}>
             {weakDomains.map(([unit, count]) => (
               <span key={unit}>
                 #{unit} × {count}

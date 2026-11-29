@@ -194,6 +194,15 @@ spec:
       get("Listed Namespace", "namespaces", "restricted"),
       { ...get("Listed Deployment", "deployments", "web"), namespace: "restricted" },
       { ...get("Listed Web Pods", "pods"), namespace: "restricted" },
+      {
+        type: "deployment",
+        label: "Hardened Deployment ready",
+        namespace: "restricted",
+        name: "web",
+        replicas: 1,
+        image: "nginx",
+        ready: true,
+      },
     ],
   },
   {
@@ -201,7 +210,7 @@ spec:
     title: "Runtime restart incident",
     unit: "observability",
     instruction:
-      "The worker is crash-looping because of its liveness probe. Apply the corrected Pod and verify it runs.",
+      "The worker is crash-looping because of its liveness probe. Apply the corrected Pod (`busybox:1.36`) and verify it runs.",
     scenario: scenario(
       {
         "fix.yaml": `apiVersion: v1
@@ -211,7 +220,7 @@ metadata:
 spec:
   containers:
     - name: worker
-      image: busybox
+      image: busybox:1.36
       livenessProbe:
         exec:
           command: ["true"]
@@ -239,7 +248,17 @@ spec:
         },
       ],
     ),
-    checks: [get("Checked worker", "pods", "worker"), describe("Read worker", "pods", "worker")],
+    checks: [
+      {
+        type: "pod",
+        label: "Worker recovered",
+        name: "worker",
+        image: "busybox:1.36",
+        phase: "Running",
+      },
+      get("Checked worker", "pods", "worker"),
+      describe("Read worker", "pods", "worker"),
+    ],
   },
   {
     id: "cks-image-provenance",

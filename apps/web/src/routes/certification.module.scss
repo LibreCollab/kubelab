@@ -188,6 +188,7 @@
 }
 
 .option {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.65rem;
@@ -203,6 +204,11 @@
 
 .option:hover {
   border-color: var(--color-accent);
+}
+
+.option:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .option input {
@@ -468,6 +474,17 @@
   .historyRow span:last-child {
     display: none;
   }
+}
+
+.weakDomains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--color-border);
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
 }
 
 .labLayout {

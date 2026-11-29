@@ -93,5 +93,8 @@ describe("completeInput", () => {
     const patchTarget = completeInput("kubectl patch --type json pod w", 31, engine);
     expect(patchTarget.value).toBe("kubectl patch --type json pod web-");
     expect(patchTarget.candidates).toEqual(["web-alpha", "web-beta"]);
+
+    const setImageArg = completeInput("kubectl set image deployment web ", 33, engine);
+    expect(setImageArg.candidates).toEqual([]);
   });
 });

@@ -273,14 +273,14 @@ function evaluateProbe(
 function containerStatusesFor(_ctx: EngineContext, pod: Pod): ContainerStatus[] {
   return pod.spec.containers.map((container) => {
     const existing = pod.status.containerStatuses?.find((status) => status.name === container.name);
-    return (
-      existing ?? {
-        name: container.name,
-        ready: container.readinessProbe === undefined && container.startupProbe === undefined,
-        restartCount: 0,
-        state: "running",
-      }
-    );
+    return existing !== undefined
+      ? { ...existing }
+      : {
+          name: container.name,
+          ready: container.readinessProbe === undefined && container.startupProbe === undefined,
+          restartCount: 0,
+          state: "running",
+        };
   });
 }
 

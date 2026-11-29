@@ -49,7 +49,10 @@ export function executeApply(
 
     const manifests = Array.isArray(parsed)
       ? parsed
-      : typeof parsed === "object" && parsed !== null && "items" in parsed
+      : typeof parsed === "object" &&
+          parsed !== null &&
+          "items" in parsed &&
+          Array.isArray((parsed as { items?: unknown }).items)
         ? (parsed as { items: unknown[] }).items
         : [parsed];
 
@@ -445,7 +448,7 @@ function renderKustomize(ctx: EngineContext, source: string): string | undefined
   } catch {
     return undefined;
   }
-  if (parsed === undefined || !Array.isArray(parsed.resources)) {
+  if (typeof parsed !== "object" || parsed === null || !Array.isArray(parsed.resources)) {
     return ctx.files[kustomizationPath];
   }
   const documents: Array<Record<string, unknown>> = [];

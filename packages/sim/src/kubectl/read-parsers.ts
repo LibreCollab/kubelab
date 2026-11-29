@@ -168,7 +168,11 @@ export function parseTop(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
     if (token.startsWith("-")) {
@@ -215,7 +219,11 @@ export function parseExec(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
 
@@ -276,7 +284,11 @@ export function parseLogs(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
 
@@ -291,7 +303,11 @@ export function parseLogs(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token.startsWith("--container=") || token.startsWith("-c=")) {
-      container = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      container = value;
       continue;
     }
 

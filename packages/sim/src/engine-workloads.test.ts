@@ -1152,4 +1152,99 @@ spec:
       "No resources found.",
     );
   });
+
+  it("handles followLogs recording, endpoints -o yaml, patch labels guard, seeded defaults, empty kustomization, and empty = flags", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      files: {
+        "empty-k/kustomization.yaml": "# comments only\n",
+        "bad-items.yaml": "apiVersion: v1\nkind: List\nitems: not-an-array\n",
+      },
+      objects: [
+        {
+          kind: "Namespace",
+          metadata: { name: "team-a", namespace: "default" },
+        },
+        {
+          kind: "Deployment",
+          metadata: { name: "no-status" },
+          spec: {
+            template: {
+              labels: { app: "no-status" },
+              containers: [{ name: "web", image: "nginx" }],
+            },
+          },
+        },
+        {
+          kind: "Pod",
+          metadata: { name: "logger", labels: { app: "logger" } },
+          spec: { nodeName: "node-1", containers: [{ name: "app", image: "nginx" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.99",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+          logs: ["boot ok"],
+        },
+        {
+          kind: "Service",
+          metadata: { name: "logger" },
+          spec: {
+            type: "ClusterIP",
+            selector: { app: "logger" },
+            ports: [{ port: 80, targetPort: 80 }],
+          },
+        },
+        {
+          kind: "Role",
+          metadata: { name: "empty-role" },
+        },
+        {
+          kind: "RoleBinding",
+          metadata: { name: "empty-binding" },
+          roleRef: { kind: "Role", name: "empty-role" },
+        },
+      ],
+    });
+
+    // Cluster-scoped Namespace ignores metadata.namespace and Deployment has default status before tick
+    expect(engine.execute("kubectl get namespace team-a").ok).toBe(true);
+    expect(engine.execute("kubectl get deployments").output).toContain("no-status");
+
+    // followLogs records command for checkpoints
+    const streamed: string[] = [];
+    const stop = engine.followLogs("kubectl logs -f logger", (line) => streamed.push(line));
+    expect(stop).toBeDefined();
+    stop?.();
+    expect(streamed).toEqual(["boot ok"]);
+    expect(engine.commands.some((cmd) => cmd.verb === "logs" && cmd.name === "logger")).toBe(true);
+
+    // get endpoints -o yaml and unknown resource -o yaml
+    const epYaml = engine.execute("kubectl get endpoints logger -o yaml");
+    expect(epYaml.ok).toBe(true);
+    expect(epYaml.output).toContain("kind: Endpoints");
+    expect(epYaml.output).toContain("10.244.0.99");
+    expect(engine.execute("kubectl get nonexistent -o yaml").ok).toBe(false);
+
+    // patch removing metadata.labels normalizes to {} and rejects non-object labels
+    expect(engine.execute(`kubectl patch pod logger -p '{"metadata":{"labels":null}}'`).ok).toBe(
+      true,
+    );
+    expect(engine.store.get<Pod>("Pod", "logger")?.metadata.labels).toEqual({});
+    expect(engine.execute(`kubectl patch pod logger -p '{"metadata":{"labels":"bad"}}'`).ok).toBe(
+      false,
+    );
+
+    // Empty kustomization and non-array items do not throw
+    expect(engine.execute("kubectl apply -k empty-k").ok).toBe(false);
+    expect(engine.execute("kubectl apply -f bad-items.yaml").ok).toBe(false);
+
+    // Empty = flag values are rejected
+    expect(engine.execute("kubectl logs -n= logger").ok).toBe(false);
+    expect(engine.execute("kubectl apply -f=").ok).toBe(false);
+
+    // auth can-i tolerates RBAC objects without subjects/rules
+    expect(engine.execute("kubectl auth can-i get pods --as=alice").output).toBe("no");
+  });
 });

@@ -500,4 +500,50 @@ spec:
     expect(shortDig.ok).toBe(true);
     expect(shortDig.output.trim()).toBe("10.96.0.25");
   });
+
+  it("defaults NetworkPolicy with omitted policyTypes to Ingress default-deny", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "Pod",
+          metadata: { name: "web", labels: { app: "web" } },
+          spec: { nodeName: "node-1", containers: [{ name: "web", image: "nginx" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.70",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "Pod",
+          metadata: { name: "client", labels: { app: "client" } },
+          spec: { nodeName: "node-1", containers: [{ name: "client", image: "busybox" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.71",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "Service",
+          metadata: { name: "web" },
+          spec: {
+            type: "ClusterIP",
+            selector: { app: "web" },
+            ports: [{ port: 80, targetPort: 80 }],
+            clusterIP: "10.96.0.70",
+          },
+        },
+        {
+          kind: "NetworkPolicy",
+          metadata: { name: "default-deny-ingress" },
+          spec: { podSelector: {} },
+        },
+      ],
+    });
+
+    expect(engine.execute("kubectl exec client -- curl http://web").output).toContain("403");
+  });
 });

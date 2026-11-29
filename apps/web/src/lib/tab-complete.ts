@@ -261,7 +261,10 @@ function candidatesForContext(
     if (positional.length === 1) {
       return ["deployment"];
     }
-    return objectNamesForKind(engine, "Deployment", namespace);
+    if (positional.length === 2) {
+      return objectNamesForKind(engine, "Deployment", namespace);
+    }
+    return [];
   }
 
   if (verb === "set") {
@@ -271,7 +274,10 @@ function candidatesForContext(
     if (positional.length === 1) {
       return ["deployment"];
     }
-    return objectNamesForKind(engine, "Deployment", namespace);
+    if (positional.length === 2) {
+      return objectNamesForKind(engine, "Deployment", namespace);
+    }
+    return [];
   }
 
   if (

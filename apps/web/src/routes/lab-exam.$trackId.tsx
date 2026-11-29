@@ -448,7 +448,13 @@ function LabExamSession({ trackId }: { trackId: string }) {
               <Terminal
                 key={runtime.task.id}
                 execute={execute}
-                follow={(input, write) => runtime.engine.followLogs(input, write)}
+                follow={(input, write) => {
+                  const stop = runtime.engine.followLogs(input, write);
+                  if (stop !== undefined) {
+                    forceUpdate();
+                  }
+                  return stop;
+                }}
                 complete={(input, cursor) => completeInput(input, cursor, runtime.engine)}
               />
             </div>

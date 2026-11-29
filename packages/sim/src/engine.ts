@@ -172,14 +172,25 @@ export class SimEngine {
       kind === "StorageClass" ||
       kind === "ClusterRole" ||
       kind === "ClusterRoleBinding";
-    const namespace =
-      typeof meta.namespace === "string" ? meta.namespace : clusterScoped ? "" : "default";
+    const namespace = clusterScoped
+      ? ""
+      : typeof meta.namespace === "string"
+        ? meta.namespace
+        : "default";
     const labels =
       typeof meta.labels === "object" && meta.labels !== null
         ? (meta.labels as Record<string, string>)
         : {};
 
-    if (kind === "Deployment") {
+    if (kind === "Pod") {
+      manifest.status ??= { phase: "Pending" };
+    } else if (kind === "Deployment") {
+      manifest.status ??= {
+        replicas: 0,
+        readyReplicas: 0,
+        updatedReplicas: 0,
+        availableReplicas: 0,
+      };
       const spec = manifest.spec as Record<string, unknown> | undefined;
       if (spec !== undefined) {
         spec.replicas ??= 1;
@@ -207,6 +218,12 @@ export class SimEngine {
       manifest.status ??= { currentHealthy: 0, desiredHealthy: 0, disruptionsAllowed: 0 };
     } else if (kind === "ResourceQuota") {
       manifest.status ??= {};
+    } else if (kind === "PersistentVolume") {
+      manifest.status ??= { phase: "Available" };
+    } else if (kind === "PersistentVolumeClaim") {
+      manifest.status ??= { phase: "Pending" };
+    } else if (kind === "Namespace") {
+      manifest.status ??= { phase: "Active" };
     }
 
     const object = {
@@ -255,6 +272,7 @@ export class SimEngine {
       return undefined;
     }
 
+    this.#commands.push(parsed);
     const uid = pod.metadata.uid;
     let cursor = 0;
     let unsubscribe: (() => void) | undefined;
