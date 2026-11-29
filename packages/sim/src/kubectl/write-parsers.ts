@@ -24,7 +24,7 @@ export function parseRun(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token === "-n" || token === "--namespace") {
-      const value = tokens[index + 1];
+      const value = flagArgument(tokens, index);
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
@@ -34,12 +34,16 @@ export function parseRun(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
 
     if (token === "--image") {
-      const value = tokens[index + 1];
+      const value = flagArgument(tokens, index);
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
@@ -54,7 +58,7 @@ export function parseRun(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token === "--labels" || token === "-l") {
-      const value = tokens[index + 1];
+      const value = flagArgument(tokens, index);
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
@@ -67,8 +71,8 @@ export function parseRun(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
 
-    if (token.startsWith("--labels=")) {
-      const value = token.slice("--labels=".length);
+    if (token.startsWith("--labels=") || token.startsWith("-l=")) {
+      const value = token.slice(token.indexOf("=") + 1);
       const parsed = parseLabels(value);
       if (parsed === undefined) {
         return { error: `invalid labels: "${value}"` };
@@ -118,7 +122,11 @@ export function parseApply(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
     if (token === "-f" || token === "--filename") {
@@ -130,8 +138,8 @@ export function parseApply(tokens: string[]): ParsedCommand | ParseError {
       index += 1;
       continue;
     }
-    if (token.startsWith("--filename=")) {
-      file = token.slice("--filename=".length);
+    if (token.startsWith("--filename=") || token.startsWith("-f=")) {
+      file = token.slice(token.indexOf("=") + 1);
       continue;
     }
     if (token === "-k" || token === "--kustomize") {
@@ -143,8 +151,8 @@ export function parseApply(tokens: string[]): ParsedCommand | ParseError {
       index += 1;
       continue;
     }
-    if (token.startsWith("--kustomize=")) {
-      path = token.slice("--kustomize=".length);
+    if (token.startsWith("--kustomize=") || token.startsWith("-k=")) {
+      path = token.slice(token.indexOf("=") + 1);
       continue;
     }
     return unknownFlag(token);

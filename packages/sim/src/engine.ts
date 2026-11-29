@@ -394,6 +394,7 @@ export class SimEngine {
           const unavailable: Pod = {
             ...pod,
             status: {
+              ...pod.status,
               phase: "Pending",
               message:
                 readyNodes.length === 0
@@ -410,6 +411,7 @@ export class SimEngine {
           ...pod,
           spec: { ...pod.spec, nodeName: readyNode.metadata.name },
           status: {
+            ...pod.status,
             phase: "Pending",
             message: `Scheduled on ${readyNode.metadata.name}`,
             podIP: `10.244.0.${this.#ipCounter}`,
@@ -449,12 +451,15 @@ export class SimEngine {
             pod.status.containerStatuses ??
             pod.spec.containers.map((container) => ({
               name: container.name,
-              ready: container.readinessProbe === undefined,
+              ready: container.readinessProbe === undefined && container.startupProbe === undefined,
               restartCount: 0,
               state: "running",
             })),
           ...(pod.status.conditions !== undefined ||
-          !pod.spec.containers.some((container) => container.readinessProbe !== undefined)
+          !pod.spec.containers.some(
+            (container) =>
+              container.readinessProbe !== undefined || container.startupProbe !== undefined,
+          )
             ? {}
             : {
                 conditions: [

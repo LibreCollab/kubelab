@@ -63,10 +63,22 @@ export function ManifestEditor({ engine, onApply, defaultOpen = false }: Manifes
     if (sanitized.length === 0) {
       return;
     }
+    if (
+      !/^[A-Za-z0-9._-]+$/.test(sanitized) ||
+      sanitized.startsWith("-") ||
+      sanitized.includes("..")
+    ) {
+      setStatus({
+        text: "Filename may only contain letters, numbers, dots, dashes, and underscores.",
+        error: true,
+      });
+      return;
+    }
     const filename =
       sanitized.endsWith(".yaml") || sanitized.endsWith(".yml") ? sanitized : `${sanitized}.yaml`;
     engine.writeFile(activeFile, draft);
-    if (engine.readFile(filename) === undefined) {
+    const alreadyExists = engine.readFile(filename) !== undefined;
+    if (!alreadyExists) {
       engine.writeFile(filename, DEFAULT_MANIFEST);
     }
     const nextFiles = [...new Set([...engine.listFiles(), filename])].sort();
@@ -75,7 +87,10 @@ export function ManifestEditor({ engine, onApply, defaultOpen = false }: Manifes
     setDraft(engine.readFile(filename) ?? DEFAULT_MANIFEST);
     setNewName("");
     setAddingFile(false);
-    setStatus({ text: `Created ${filename}`, error: false });
+    setStatus({
+      text: alreadyExists ? `Opened existing ${filename}` : `Created ${filename}`,
+      error: false,
+    });
   };
 
   const saveDraft = () => {

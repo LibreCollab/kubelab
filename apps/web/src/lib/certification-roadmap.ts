@@ -222,19 +222,29 @@ export async function saveReadinessSnapshot(
   dateKey: string,
   score: number,
 ): Promise<void> {
-  const existing = await progressDb.readinessSnapshots
-    .where("[trackId+dateKey]")
-    .equals([trackId, dateKey])
-    .first();
-  if (existing?.id !== undefined) {
-    await progressDb.readinessSnapshots.update(existing.id, { score, createdAt: Date.now() });
-    return;
-  }
-  await progressDb.readinessSnapshots.add({
-    trackId,
-    dateKey,
-    score,
-    createdAt: Date.now(),
+  await progressDb.transaction("rw", progressDb.readinessSnapshots, async () => {
+    const matches = await progressDb.readinessSnapshots
+      .where("[trackId+dateKey]")
+      .equals([trackId, dateKey])
+      .toArray();
+    const first = matches[0];
+    if (first?.id !== undefined) {
+      await progressDb.readinessSnapshots.update(first.id, { score, createdAt: Date.now() });
+      const duplicateIds = matches
+        .slice(1)
+        .map((row) => row.id)
+        .filter((id): id is number => id !== undefined);
+      if (duplicateIds.length > 0) {
+        await progressDb.readinessSnapshots.bulkDelete(duplicateIds);
+      }
+      return;
+    }
+    await progressDb.readinessSnapshots.add({
+      trackId,
+      dateKey,
+      score,
+      createdAt: Date.now(),
+    });
   });
 }
 

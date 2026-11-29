@@ -32,6 +32,9 @@ func TestRejectsNonReadMethods(t *testing.T) {
 	if response.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("expected status %d, got %d", http.StatusMethodNotAllowed, response.Code)
 	}
+	if allow := response.Header().Get("Allow"); allow != "GET, HEAD" {
+		t.Fatalf("expected Allow header %q, got %q", "GET, HEAD", allow)
+	}
 }
 
 func TestReturnsNotFoundForMissingAssetsAndDotfiles(t *testing.T) {

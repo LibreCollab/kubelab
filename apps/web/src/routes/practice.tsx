@@ -30,6 +30,7 @@ export function PracticePage() {
   const [labAttempts, setLabAttempts] = useState<LabExamAttempt[]>([]);
 
   useEffect(() => {
+    let active = true;
     void Promise.all([
       dueReviewCards(),
       latestExamAttempts(),
@@ -37,6 +38,9 @@ export function PracticePage() {
       loadExamQuestionsById(),
     ])
       .then(([cards, recent, labs, questionsById]) => {
+        if (!active) {
+          return;
+        }
         setItems(
           cards.flatMap((card) => {
             const question = questionsById.get(card.questionId);
@@ -46,7 +50,15 @@ export function PracticePage() {
         setAttempts(recent);
         setLabAttempts(labs);
       })
-      .finally(() => setLoading(false));
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const item = items[index];
@@ -60,7 +72,7 @@ export function PracticePage() {
   ].sort((left, right) => right[1] - left[1]);
 
   const submit = () => {
-    if (item === undefined || selected === undefined) {
+    if (answered || item === undefined || selected === undefined) {
       return;
     }
     const correct = selected === item.question.answer;
@@ -68,7 +80,7 @@ export function PracticePage() {
     if (correct) {
       setCorrectCount((value) => value + 1);
     }
-    void answerReviewCard(item.card, correct);
+    void answerReviewCard(item.card, correct).catch(() => undefined);
   };
 
   const next = () => {
@@ -105,8 +117,8 @@ export function PracticePage() {
               : "Nice work. Your next reviews are scheduled automatically."}
           </p>
           <div className={styles.resultActions}>
-            <Link className={styles.secondaryLink} to="/exam/$trackId" params={{ trackId: "cka" }}>
-              Start CKA mock exam
+            <Link className={styles.secondaryLink} to="/exam/$trackId" params={{ trackId: "kcna" }}>
+              Start KCNA mock exam
             </Link>
             <Link className={styles.secondaryLink} to="/">
               Back to roadmap

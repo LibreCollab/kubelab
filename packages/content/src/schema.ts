@@ -101,7 +101,6 @@ export const ingressCheckSchema = z.object({
   name: z.string().min(1),
   host: z.string().min(1).optional(),
   path: z.string().min(1).optional(),
-  file: z.string().min(1).optional(),
   serviceName: z.string().min(1).optional(),
   servicePort: z.number().int().positive().optional(),
 });

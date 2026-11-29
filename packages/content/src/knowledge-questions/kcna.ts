@@ -655,7 +655,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
     "volumeClaimTemplates create one claim per ordinal Pod.",
     "statefulsets-101",
     "statefulsets-101",
-    "storage",
+    "workloads",
     "Stateful storage",
   ),
   q(

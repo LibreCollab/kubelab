@@ -38,4 +38,15 @@ describe("command history", () => {
     expect(history.previous("")).toBe("second");
     expect(history.previous("")).toBe("first");
   });
+
+  it("resets navigation cursor when pushing an empty command", () => {
+    const history = new CommandHistory();
+    history.push("first");
+    history.push("second");
+
+    expect(history.previous("")).toBe("second");
+    expect(history.previous("")).toBe("first");
+    history.push("   ");
+    expect(history.previous("")).toBe("second");
+  });
 });

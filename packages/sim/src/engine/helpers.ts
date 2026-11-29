@@ -1,3 +1,4 @@
+import { matchesLabels } from "../selectors";
 import type { ClusterStore } from "../store";
 import type {
   CommandResult,
@@ -49,12 +50,16 @@ export function encodeBase64(value: string): string {
 }
 
 export function decodeBase64(value: string): string {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
+  try {
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return value;
   }
-  return new TextDecoder().decode(bytes);
 }
 
 export function matchesIngressPath(rulePath: string, requestPath: string): boolean {
@@ -74,23 +79,22 @@ export function formatLabels(labels: Record<string, string>): string {
     : entries.map(([key, value]) => `${key}=${value}`).join(",");
 }
 
-export function templateHash(template: PodTemplate): string {
-  const containers = template.containers
-    .map((container) => {
-      const env = (container.env ?? [])
-        .map((variable) => `${variable.name}=${variable.value}`)
-        .join("&");
-      const envFrom = (container.envFrom ?? [])
-        .map((source) => `${source.kind}:${source.name}`)
-        .join("&");
-      return `${container.name}:${container.image}[${env}][${envFrom}]`;
-    })
-    .join(",");
-  const labels = Object.entries(template.labels)
+function canonicalSerialize(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => canonicalSerialize(entry)).join(",")}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, entry]) => entry !== undefined)
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, value]) => `${key}=${value}`)
-    .join(",");
-  const text = `${labels}|${containers}`;
+    .map(([key, entry]) => `${JSON.stringify(key)}:${canonicalSerialize(entry)}`);
+  return `{${entries.join(",")}}`;
+}
+
+export function templateHash(template: PodTemplate): string {
+  const text = canonicalSerialize(template);
   let hash = 2166136261;
 
   for (let index = 0; index < text.length; index += 1) {
@@ -151,7 +155,11 @@ export function resolveStrategyCount(
 }
 
 export function ipInCidr(ip: string, cidr: string): boolean {
-  const [network, bitsText] = cidr.split("/");
+  const cidrParts = cidr.split("/");
+  if (cidrParts.length !== 2) {
+    return false;
+  }
+  const [network, bitsText] = cidrParts;
   if (network === undefined || bitsText === undefined || bitsText.length === 0) {
     return false;
   }
@@ -159,9 +167,28 @@ export function ipInCidr(ip: string, cidr: string): boolean {
   if (!Number.isInteger(bits) || bits < 0 || bits > 32) {
     return false;
   }
-  const ipParts = ip.split(".").map(Number);
-  const networkParts = network.split(".").map(Number);
-  if (ipParts.length !== 4 || networkParts.length !== 4) {
+  const ipTokens = ip.split(".");
+  const networkTokens = network.split(".");
+  if (ipTokens.length !== 4 || networkTokens.length !== 4) {
+    return false;
+  }
+  const parseOctets = (tokens: string[]): number[] | undefined => {
+    const parts: number[] = [];
+    for (const token of tokens) {
+      if (!/^\d+$/.test(token)) {
+        return undefined;
+      }
+      const part = Number(token);
+      if (!Number.isInteger(part) || part < 0 || part > 255) {
+        return undefined;
+      }
+      parts.push(part);
+    }
+    return parts;
+  };
+  const ipParts = parseOctets(ipTokens);
+  const networkParts = parseOctets(networkTokens);
+  if (ipParts === undefined || networkParts === undefined) {
     return false;
   }
   const ipValue = ipParts.reduce((value, part) => (value << 8) | part, 0) >>> 0;
@@ -181,9 +208,11 @@ export function hashString(value: string): number {
 
 export function parseCpuMillis(value: string): number {
   if (value.endsWith("m")) {
-    return Number(value.slice(0, -1)) || 1000;
+    const parsed = Number(value.slice(0, -1));
+    return Number.isNaN(parsed) ? 1000 : parsed;
   }
-  return (Number(value) || 1) * 1000;
+  const parsed = Number(value);
+  return (Number.isNaN(parsed) ? 1 : parsed) * 1000;
 }
 
 export function parseMemoryBytes(value: string): number {
@@ -192,8 +221,12 @@ export function parseMemoryBytes(value: string): number {
     Mi: 1024 ** 2,
     Gi: 1024 ** 3,
     Ti: 1024 ** 4,
+    k: 1000,
+    M: 1000 ** 2,
+    G: 1000 ** 3,
+    T: 1000 ** 4,
   };
-  const match = /^(\d+(?:\.\d+)?)([KMGT]i)?$/.exec(value);
+  const match = /^(\d+(?:\.\d+)?)([KMGT]i|k|[MGT])?$/.exec(value);
   if (match === null) {
     return 1024 ** 3;
   }
@@ -354,14 +387,21 @@ export function deploymentPods(store: ClusterStore, deployment: KubeDeployment):
 }
 
 export function replicaSetPods(store: ClusterStore, replicaSet: KubeReplicaSet): Pod[] {
-  return store
-    .list<Pod>("Pod", replicaSet.metadata.namespace)
-    .filter(
+  const deploymentLabel = replicaSet.metadata.labels.deployment;
+  const hashLabel = replicaSet.metadata.labels["pod-template-hash"];
+  const pods = store.list<Pod>("Pod", replicaSet.metadata.namespace);
+  if (deploymentLabel !== undefined && hashLabel !== undefined) {
+    return pods.filter(
       (pod) =>
-        pod.metadata.labels.deployment === replicaSet.metadata.labels.deployment &&
-        pod.metadata.labels["pod-template-hash"] ===
-          replicaSet.metadata.labels["pod-template-hash"],
+        pod.metadata.labels.deployment === deploymentLabel &&
+        pod.metadata.labels["pod-template-hash"] === hashLabel,
     );
+  }
+  const selector = replicaSet.spec.template.labels ?? {};
+  if (Object.keys(selector).length === 0) {
+    return [];
+  }
+  return pods.filter((pod) => matchesLabels(pod.metadata.labels, selector));
 }
 
 export function hpaTarget(

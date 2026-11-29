@@ -28,7 +28,7 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token === "-n" || token === "--namespace") {
-      const value = tokens[index + 1];
+      const value = flagArgument(tokens, index);
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
@@ -38,12 +38,16 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
-      namespace = token.slice(token.indexOf("=") + 1);
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
       continue;
     }
 
     if (token === "-l" || token === "--selector") {
-      const value = tokens[index + 1];
+      const value = flagArgument(tokens, index);
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
@@ -56,8 +60,8 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
 
-    if (token.startsWith("--selector=")) {
-      const value = token.slice("--selector=".length);
+    if (token.startsWith("--selector=") || token.startsWith("-l=")) {
+      const value = token.slice(token.indexOf("=") + 1);
       const labels = parseLabels(value);
       if (labels === undefined) {
         return { error: `invalid label selector: "${value}"` };
@@ -67,7 +71,7 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
     }
 
     if (token === "-o" || token === "--output") {
-      const value = tokens[index + 1];
+      const value = flagArgument(tokens, index);
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
@@ -286,8 +290,8 @@ export function parseLogs(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
 
-    if (token.startsWith("--container=")) {
-      container = token.slice("--container=".length);
+    if (token.startsWith("--container=") || token.startsWith("-c=")) {
+      container = token.slice(token.indexOf("=") + 1);
       continue;
     }
 

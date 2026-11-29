@@ -136,7 +136,11 @@ export function reconcilePodHealth(ctx: EngineContext, pod: Pod): void {
             `Back-off ${delay}s restarting failed container ${container.name}`,
           );
         }
-      } else if (result?.ok && containerStatus.reason === "ContainerRestarting") {
+      } else if (
+        result?.ok &&
+        (containerStatus.reason === "ContainerRestarting" ||
+          containerStatus.reason === "CrashLoopBackOff")
+      ) {
         delete containerStatus.reason;
         if (container.readinessProbe === undefined || containerStatus.ready) {
           containerStatus.ready = true;
@@ -272,7 +276,7 @@ function containerStatusesFor(_ctx: EngineContext, pod: Pod): ContainerStatus[] 
     return (
       existing ?? {
         name: container.name,
-        ready: container.readinessProbe === undefined,
+        ready: container.readinessProbe === undefined && container.startupProbe === undefined,
         restartCount: 0,
         state: "running",
       }
@@ -287,17 +291,17 @@ function setReadyCondition(
   reason?: string,
   message?: string,
 ): void {
-  const existing = conditions.find((condition) => condition.type === "Ready");
+  const existingIndex = conditions.findIndex((condition) => condition.type === "Ready");
   const next = {
     type: "Ready",
     status: ready ? ("True" as const) : ("False" as const),
     ...(reason === undefined ? {} : { reason }),
     ...(message === undefined ? {} : { message }),
   };
-  if (existing === undefined) {
+  if (existingIndex === -1) {
     conditions.push(next);
   } else {
-    Object.assign(existing, next);
+    conditions[existingIndex] = next;
   }
 }
 

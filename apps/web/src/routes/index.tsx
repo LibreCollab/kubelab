@@ -99,10 +99,17 @@ export function HomePage() {
   const continueLesson = current ?? lastLesson;
   const progressPercent = (completed / curriculumLessons.length) * 100;
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (window.confirm("Reset all local progress, XP, and streaks?")) {
       setBackupMessage(null);
-      void reset();
+      try {
+        await reset();
+      } catch (error) {
+        setBackupMessage({
+          text: error instanceof Error ? error.message : "Could not reset progress.",
+          error: true,
+        });
+      }
     }
   };
 
@@ -115,7 +122,7 @@ export function HomePage() {
       anchor.href = url;
       anchor.download = `kubelab-progress-${backup.exportedAt.slice(0, 10)}.json`;
       anchor.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setBackupMessage({
         text: `Exported backup (${backup.lessons.length} lessons).`,
         error: false,

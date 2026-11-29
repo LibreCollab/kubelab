@@ -719,4 +719,66 @@ spec:
     engine.step();
     expect(engine.store.get<Pod>("Pod", "web-2")?.spec.nodeName).toBe("node-b");
   });
+
+  it("admits up to ResourceQuota pod limit instead of deadlocking multi-replica rollouts", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "ResourceQuota",
+          metadata: { name: "pod-cap" },
+          spec: { hard: { pods: "2" } },
+        },
+      ],
+    });
+
+    expect(engine.execute("kubectl create deployment web --image=nginx --replicas=3").ok).toBe(
+      true,
+    );
+    engine.step();
+    engine.step();
+
+    const scheduled = engine.store
+      .list<Pod>("Pod", "default")
+      .filter((pod) => pod.spec.nodeName !== undefined);
+    expect(scheduled).toHaveLength(2);
+  });
+
+  it("matches unlabeled nodes on NotIn affinity and filters kubectl get nodes -l", () => {
+    const engine = new SimEngine();
+    engine.seed({
+      nodes: [
+        { name: "node-a", labels: { zone: "a" } },
+        { name: "node-unlabeled", labels: {} },
+      ],
+      objects: [
+        {
+          kind: "Pod",
+          metadata: { name: "not-in-a" },
+          spec: {
+            affinity: {
+              nodeAffinity: {
+                requiredDuringSchedulingIgnoredDuringExecution: {
+                  nodeSelectorTerms: [
+                    { matchExpressions: [{ key: "zone", operator: "NotIn", values: ["a"] }] },
+                  ],
+                },
+              },
+            },
+            containers: [{ name: "web", image: "nginx" }],
+          },
+          status: { phase: "Pending" },
+        },
+      ],
+    });
+
+    engine.step();
+    expect(engine.store.get<Pod>("Pod", "not-in-a")?.spec.nodeName).toBe("node-unlabeled");
+
+    const filtered = engine.execute("kubectl get nodes -l zone=a");
+    expect(filtered.ok).toBe(true);
+    expect(filtered.output).toContain("node-a");
+    expect(filtered.output).not.toContain("node-unlabeled");
+  });
 });

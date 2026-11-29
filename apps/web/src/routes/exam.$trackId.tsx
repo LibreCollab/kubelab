@@ -283,6 +283,7 @@ function ExamSession({ trackId }: { trackId: string }) {
           setExam(loaded);
         }
       })
+      .catch(() => undefined)
       .finally(() => {
         if (active) {
           setLoadingExam(false);

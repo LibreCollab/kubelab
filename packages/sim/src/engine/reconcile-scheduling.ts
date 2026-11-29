@@ -247,9 +247,16 @@ export function podSecurityViolation(ctx: EngineContext, pod: Pod): string | und
 }
 
 export function quotaError(ctx: EngineContext, pod: Pod): string | undefined {
-  const pods = ctx.store
+  const admitted = ctx.store
     .list<Pod>("Pod", pod.metadata.namespace)
-    .filter((candidate) => candidate.status.phase !== "Succeeded");
+    .filter(
+      (candidate) =>
+        candidate.status.phase !== "Succeeded" &&
+        (candidate.status.phase !== "Pending" || candidate.spec.nodeName !== undefined),
+    );
+  const pods = admitted.some((candidate) => candidate.metadata.name === pod.metadata.name)
+    ? admitted
+    : [...admitted, pod];
   for (const quota of ctx.store.list<KubeResourceQuota>("ResourceQuota", pod.metadata.namespace)) {
     const hardPods = Number(quota.spec.hard.pods);
     if (!Number.isNaN(hardPods) && pods.length > hardPods) {
@@ -319,17 +326,22 @@ export function podFitsNode(ctx: EngineContext, node: KubeNode, pod: Pod): boole
   const nodeByName = new Map(
     ctx.store.list<KubeNode>("Node").map((candidate) => [candidate.metadata.name, candidate]),
   );
-  const matchesTerm = (term: { labelSelector?: Record<string, string>; topologyKey: string }) =>
-    placed.some((candidate) => {
+  const matchesTerm = (term: { labelSelector?: Record<string, string>; topologyKey: string }) => {
+    const targetTopology = node.metadata.labels[term.topologyKey];
+    if (targetTopology === undefined) {
+      return false;
+    }
+    return placed.some((candidate) => {
       if (!matchesLabels(candidate.metadata.labels, term.labelSelector ?? {})) {
         return false;
       }
       const candidateNode = nodeByName.get(candidate.spec.nodeName ?? "");
       return (
         candidateNode !== undefined &&
-        candidateNode.metadata.labels[term.topologyKey] === node.metadata.labels[term.topologyKey]
+        candidateNode.metadata.labels[term.topologyKey] === targetTopology
       );
     });
+  };
 
   for (const term of pod.spec.affinity?.podAffinity
     ?.requiredDuringSchedulingIgnoredDuringExecution ?? []) {
@@ -393,5 +405,5 @@ function nodeExpressionMatches(
   const values = expression.values ?? [];
   return expression.operator === "In"
     ? value !== undefined && values.includes(value)
-    : value !== undefined && !values.includes(value);
+    : value === undefined || !values.includes(value);
 }

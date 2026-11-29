@@ -14,8 +14,11 @@ export interface PodFilter {
 }
 
 export function isPodReady(pod: Pod): boolean {
+  if (pod.status.phase !== "Running") {
+    return false;
+  }
   const ready = pod.status.conditions?.find((condition) => condition.type === "Ready");
-  return ready === undefined ? pod.status.phase === "Running" : ready.status === "True";
+  return ready === undefined ? true : ready.status === "True";
 }
 
 export function matchesLabels(

@@ -1,6 +1,6 @@
 import { stringify as stringifyYaml } from "yaml";
 import type { ParsedCommand } from "../kubectl";
-import { filterPods, isPodReady, type PodFilter } from "../selectors";
+import { filterPods, isPodReady, matchesLabels, type PodFilter } from "../selectors";
 import type {
   CommandResult,
   KubeConfigMap,
@@ -384,14 +384,20 @@ function getNodes(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "get" }>,
 ): CommandResult {
-  const nodes = command.name
-    ? [ctx.store.get<KubeNode>("Node", command.name, "")].filter(
-        (node): node is KubeNode => node !== undefined,
-      )
-    : ctx.store.list<KubeNode>("Node");
+  const nodes = (
+    command.name
+      ? [ctx.store.get<KubeNode>("Node", command.name, "")].filter(
+          (node): node is KubeNode => node !== undefined,
+        )
+      : ctx.store.list<KubeNode>("Node")
+  ).filter((node) => matchesLabels(node.metadata.labels, command.selector));
 
   if (command.name !== undefined && nodes.length === 0) {
     return notFound("nodes", command.name);
+  }
+
+  if (nodes.length === 0) {
+    return { ok: true, output: "No resources found." };
   }
 
   const headers = ["NAME", "STATUS", "ROLES", "AGE", "VERSION"];

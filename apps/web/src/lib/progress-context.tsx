@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -46,14 +47,20 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [activityDates, setActivityDates] = useState<string[]>([]);
   const [lastLessonId, setLastLessonId] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
+  const refreshSeqRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     try {
       const [lessonRows, activityMeta, lastMeta] = await Promise.all([
         progressDb.lessons.toArray(),
         progressDb.meta.get("activityDates"),
         progressDb.meta.get("lastLessonId"),
       ]);
+
+      if (seq !== refreshSeqRef.current) {
+        return;
+      }
 
       const nextRows: ProgressMap = {};
       for (const row of lessonRows) {
@@ -63,13 +70,17 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       setRows(nextRows);
       setActivityDates(readActivityDates(activityMeta?.value));
       setLastLessonId(typeof lastMeta?.value === "string" ? lastMeta.value : undefined);
+    } catch {
+      // Keep existing state if IndexedDB is temporarily unavailable.
     } finally {
-      setLoading(false);
+      if (seq === refreshSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void refresh().catch(() => undefined);
   }, [refresh]);
 
   const startLesson = useCallback(

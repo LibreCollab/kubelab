@@ -104,7 +104,14 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
     let interval: number | undefined;
     const start = window.setTimeout(() => {
       interval = window.setInterval(() => {
-        setFrameIndex((index) => Math.min(index + 1, framesRef.current.length - 1));
+        setFrameIndex((index) => {
+          const next = Math.min(index + 1, framesRef.current.length - 1);
+          if (next >= framesRef.current.length - 1 && interval !== undefined) {
+            window.clearInterval(interval);
+            interval = undefined;
+          }
+          return next;
+        });
       }, 1_100);
     }, 380);
     return () => {

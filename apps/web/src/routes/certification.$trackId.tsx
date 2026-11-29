@@ -47,16 +47,22 @@ function CertificationRoadmapView({ trackId }: { trackId: string }) {
       examMeta?.format === "knowledge"
         ? loadCertificationExam(trackId)
         : Promise.resolve(undefined),
-    ]).then(([knowledge, labs, history, fullExam]) => {
-      if (!active) {
-        return;
-      }
-      setAttempts(knowledge);
-      setLabAttempts(labs);
-      setSnapshots(history);
-      setLoadedExam(fullExam);
-      setLoadedTrackId(trackId);
-    });
+    ])
+      .then(([knowledge, labs, history, fullExam]) => {
+        if (!active) {
+          return;
+        }
+        setAttempts(knowledge);
+        setLabAttempts(labs);
+        setSnapshots(history);
+        setLoadedExam(fullExam);
+        setLoadedTrackId(trackId);
+      })
+      .catch(() => {
+        if (active) {
+          setLoadedTrackId(trackId);
+        }
+      });
     return () => {
       active = false;
     };
@@ -83,7 +89,8 @@ function CertificationRoadmapView({ trackId }: { trackId: string }) {
         if (active) {
           setSnapshots(nextSnapshots);
         }
-      });
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };

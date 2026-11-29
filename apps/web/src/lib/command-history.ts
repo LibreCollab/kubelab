@@ -9,6 +9,8 @@ export class CommandHistory {
 
   push(command: string): void {
     if (command.trim().length === 0) {
+      this.#index = this.#entries.length;
+      this.#draft = "";
       return;
     }
 
