@@ -32,6 +32,7 @@ describe("knowledge question banks", () => {
       ).length;
       expect(scenarioCount).toBeGreaterThanOrEqual(25);
 
+      const validUnits = new Set([...lessonsById.values()].map((lesson) => lesson.unit));
       for (const question of bank) {
         expect(question.options).toHaveLength(4);
         expect(new Set(question.options).size).toBe(4);
@@ -39,6 +40,7 @@ describe("knowledge question banks", () => {
         expect(question.answer).toBeLessThan(4);
         expect(question.explanation.length).toBeGreaterThan(20);
         expect(lessonsById.has(question.lessonId)).toBe(true);
+        expect(validUnits.has(question.unit), `${question.id}: unit ${question.unit}`).toBe(true);
       }
     });
 

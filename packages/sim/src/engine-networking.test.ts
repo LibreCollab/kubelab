@@ -780,6 +780,8 @@ spec:
 
     expect(engine.execute("kubectl apply -f gateway.yaml").ok).toBe(true);
     expect(engine.execute("kubectl get gatewayclasses").output).toContain("envoy");
+    expect(engine.execute("kubectl describe gatewayclass envoy").ok).toBe(true);
+    expect(engine.execute("kubectl describe gatewayclass envoy").output).toContain("envoy");
     expect(engine.execute("kubectl get gateways").output).toContain("True");
     expect(engine.execute("kubectl get httproutes").output).toContain("shop.example.com");
     expect(engine.execute("kubectl describe httproute web-route").output).toContain("api:80");
@@ -790,7 +792,30 @@ spec:
     expect(okCurl.output).toContain("X-Kubelab-Gateway: web-gw");
     expect(okCurl.output).toContain("X-Kubelab-HTTPRoute: web-route");
 
-    // Deleting the parent Gateway causes 502 Bad Gateway
+    // Case-insensitive Host header matching
+    const upperHost = engine.execute(
+      'kubectl exec client -- curl -H "Host: SHOP.EXAMPLE.COM" http://10.96.0.91/api/items',
+    );
+    expect(upperHost.ok).toBe(true);
+    expect(upperHost.output).toContain("200 OK");
+
+    // Wrong port against Gateway listener fails
+    const badPort = engine.execute(
+      "kubectl exec client -- curl http://shop.example.com:9999/api/items",
+    );
+    expect(badPort.ok).toBe(false);
+    expect(badPort.output).toContain("Connection refused");
+
+    // Deleting the GatewayClass marks Gateway unprogrammed and causes 502 Bad Gateway
+    expect(engine.execute("kubectl delete gatewayclass envoy").ok).toBe(true);
+    const unprogrammed = engine.execute(
+      "kubectl exec client -- curl http://shop.example.com/api/items",
+    );
+    expect(unprogrammed.ok).toBe(false);
+    expect(unprogrammed.output).toContain("502 Bad Gateway");
+
+    // Restoring GatewayClass and deleting Gateway also causes 502 Bad Gateway
+    expect(engine.execute("kubectl apply -f gateway.yaml").ok).toBe(true);
     expect(engine.execute("kubectl delete gateway web-gw").ok).toBe(true);
     const badGw = engine.execute("kubectl exec client -- curl http://shop.example.com/api/items");
     expect(badGw.ok).toBe(false);

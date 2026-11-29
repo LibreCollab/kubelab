@@ -188,6 +188,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
                 ...(taint.value === undefined ? {} : { value: taint.value }),
               })),
             }),
+        ...(node.unschedulable === undefined ? {} : { unschedulable: node.unschedulable }),
       })),
       objects: lesson.scenario.objects,
       files: lesson.scenario.files,

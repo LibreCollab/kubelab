@@ -215,6 +215,7 @@ function describeGeneric(
   kind: string,
 ): CommandResult {
   const clusterScoped =
+    kind === "GatewayClass" ||
     kind === "Namespace" ||
     kind === "PersistentVolume" ||
     kind === "StorageClass" ||
@@ -383,7 +384,9 @@ function describeHTTPRoute(
       "Rules:",
       ...(route.spec?.rules ?? []).map((rule) => {
         const paths = (rule.matches ?? []).map((m) => m.path?.value ?? "/").join(", ") || "/";
-        const backends = (rule.backendRefs ?? []).map((b) => `${b.name}:${b.port}`).join(", ");
+        const backends = (rule.backendRefs ?? [])
+          .map((b) => (b.port === undefined ? b.name : `${b.name}:${b.port}`))
+          .join(", ");
         return `  Path: ${paths} -> Backend: ${backends || "<none>"}`;
       }),
     ].join("\n"),

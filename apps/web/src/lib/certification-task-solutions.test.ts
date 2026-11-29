@@ -83,7 +83,10 @@ function solutionCommand(
     return `kubectl logs ${name}${container}${ns}`;
   }
   if (check.verb === "exec") {
-    return `kubectl exec ${name}${ns} -- ${execTarget(engine, namespace, String(raw.command ?? ""))}`;
+    const inner = execTarget(engine, namespace, String(raw.command ?? ""));
+    const withFail =
+      raw.command === "curl" && raw.target === "-f" ? inner.replace(/^curl /, "curl -f ") : inner;
+    return `kubectl exec ${name}${ns} -- ${withFail}`;
   }
   if (check.verb === "auth") {
     return `kubectl auth can-i ${String(raw.subjectVerb)} ${String(raw.subjectResource)} --as=${String(raw.as)}`;
@@ -237,9 +240,23 @@ describe("certification task solutions", () => {
           });
           untouched.execute("kubectl apply -f broken.yaml");
           settle(untouched);
+          for (const check of task.checks) {
+            if (check.type !== "command") {
+              continue;
+            }
+            const command = solutionCommand(
+              check as Extract<ParsedCommand, { verb: string }>,
+              untouched,
+              check as unknown as Record<string, unknown>,
+            );
+            if (command !== undefined) {
+              untouched.execute(command);
+            }
+            settle(untouched);
+          }
           expect(
             evaluateChecks(task.checks, context(untouched)).some((result) => !result.pass),
-            `${task.id}: untouched broken.yaml should not pass all checks`,
+            `${task.id}: untouched broken.yaml should not pass all checks even after verification commands`,
           ).toBe(true);
 
           engine.writeFile("broken.yaml", repair(broken));

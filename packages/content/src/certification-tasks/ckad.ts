@@ -1482,7 +1482,14 @@ spec:
     checks: [
       get("Verified HTTPRoute", "httproutes", "web-route"),
       describe("Inspected HTTPRoute", "httproutes", "web-route"),
-      { type: "command", label: "Curled HTTPRoute", verb: "exec", name: "client", command: "curl" },
+      {
+        type: "command",
+        label: "Curled HTTPRoute",
+        verb: "exec",
+        name: "client",
+        command: "curl",
+        target: "web.example.com",
+      },
     ],
   },
   {
@@ -1527,7 +1534,7 @@ spec:
     title: "Debug NetworkPolicy: fix blocked ingress port",
     unit: "networking",
     instruction:
-      "broken.yaml allows ingress on port 9090 instead of port 80, blocking traffic to api. Fix broken.yaml (or patch allow-api), apply it, and curl http://api from client.",
+      "broken.yaml allows ingress on port 9090 instead of port 80, blocking traffic to api. Fix broken.yaml (or patch allow-api), apply it, and run curl -f http://api from client.",
     scenario: scenario(
       {
         "broken.yaml": `apiVersion: networking.k8s.io/v1
@@ -1563,6 +1570,7 @@ spec:
         verb: "exec",
         name: "client",
         command: "curl",
+        target: "-f",
       },
     ],
   },

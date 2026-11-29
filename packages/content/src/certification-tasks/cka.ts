@@ -1676,7 +1676,7 @@ spec:
     title: "Gateway API: attach HTTPRoute to Gateway",
     unit: "networking",
     instruction:
-      "Apply route.yaml to attach api-route to web-gw, inspect the HTTPRoute, and curl http://app.example.com/api from client.",
+      "Inspect Gateway web-gw, apply route.yaml to attach api-route to web-gw, inspect the HTTPRoute, and curl http://app.example.com/api from client.",
     scenario: scenario(
       {
         "route.yaml": `apiVersion: gateway.networking.k8s.io/v1
@@ -1726,6 +1726,7 @@ spec:
         verb: "exec",
         name: "client",
         command: "curl",
+        target: "app.example.com/api",
       },
     ],
   },
@@ -1783,6 +1784,7 @@ spec:
         verb: "exec",
         name: "client",
         command: "curl",
+        target: "api.example.com/v2",
       },
     ],
   },
@@ -1825,7 +1827,7 @@ spec:
     title: "Debug Storage: fix mismatched PVC StorageClass",
     unit: "storage",
     instruction:
-      "broken.yaml requests storageClassName: wrong-class, but the available PV uses standard. Fix broken.yaml (or edit the PVC), apply it, and verify the claim and Pod run.",
+      "broken.yaml requests storageClassName: wrong-class, but the cluster provides StorageClass standard. Fix broken.yaml in the manifest editor, apply it, and verify the claim and Pod run.",
     scenario: scenario(
       {
         "broken.yaml": `apiVersion: v1
@@ -1881,7 +1883,7 @@ spec:
     title: "Storage: WaitForFirstConsumer delayed binding",
     unit: "storage",
     instruction:
-      "Apply the WaitForFirstConsumer StorageClass, PVC, and consumer Pod, then verify the Pod runs and inspect the bound PVC.",
+      "Apply the WaitForFirstConsumer StorageClass, PVC, and consumer Pod, then verify the Pod runs and inspect StorageClass delayed-local and the bound PVC.",
     scenario: scenario({
       "fix.yaml": `apiVersion: storage.k8s.io/v1
 kind: StorageClass

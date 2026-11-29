@@ -5,6 +5,7 @@ import type {
   KubeLimitRange,
   KubeNamespace,
   KubeNode,
+  KubePersistentVolumeClaim,
   KubeResourceQuota,
   NodeSelectorRequirement,
   Pod,
@@ -321,6 +322,19 @@ export function quotaError(ctx: EngineContext, pod: Pod): string | undefined {
 export function podFitsNode(ctx: EngineContext, node: KubeNode, pod: Pod): boolean {
   if (node.spec?.unschedulable === true) {
     return false;
+  }
+  for (const volume of pod.spec.volumes ?? []) {
+    const claimName = volume.persistentVolumeClaim?.claimName;
+    if (claimName !== undefined) {
+      const claim = ctx.store.get<KubePersistentVolumeClaim>(
+        "PersistentVolumeClaim",
+        claimName,
+        pod.metadata.namespace,
+      );
+      if (claim === undefined || claim.status.phase !== "Bound") {
+        return false;
+      }
+    }
   }
   if (!nodeMatchesPod(node, pod)) {
     return false;

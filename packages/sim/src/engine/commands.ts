@@ -509,6 +509,7 @@ export function executeExec(
   }
 
   if (command.command === "curl") {
+    const failOnHttpError = command.args.includes("-f") || command.args.includes("--fail");
     let hostHeader: string | undefined;
     for (let index = 0; index < command.args.length; index += 1) {
       const argument = command.args[index];
@@ -604,7 +605,7 @@ export function executeExec(
         }
         if (!ingressAllowed(ctx, backend, pod, matchedPort ?? 80)) {
           return {
-            ok: true,
+            ok: !failOnHttpError,
             output: `HTTP/1.1 403 Forbidden\nContent-Type: text/plain\n\nNetworkPolicy denied access to ${directService.metadata.name}`,
           };
         }
@@ -626,7 +627,9 @@ export function executeExec(
           const hostnames = httpRoute.spec?.hostnames ?? [];
           const hostMatches =
             hostnames.length === 0 ||
-            hostnames.some((candidate) => candidate === host || candidate === "*");
+            hostnames.some(
+              (candidate) => candidate.toLowerCase() === host.toLowerCase() || candidate === "*",
+            );
           if (!hostMatches) {
             return [];
           }
@@ -655,11 +658,26 @@ export function executeExec(
             output: `HTTP/1.1 502 Bad Gateway\nContent-Type: text/plain\n\nGateway "${parentRef?.name ?? "<none>"}" not found for HTTPRoute ${gwRoute.httpRoute.metadata.name}`,
           };
         }
+        const gatewayClassName = gateway.spec?.gatewayClassName;
+        if (
+          gatewayClassName !== undefined &&
+          ctx.store.get("GatewayClass", gatewayClassName, "") === undefined
+        ) {
+          return {
+            ok: false,
+            output: `HTTP/1.1 502 Bad Gateway\nContent-Type: text/plain\n\nGateway "${gateway.metadata.name}" is not programmed (GatewayClass "${gatewayClassName}" not found)`,
+          };
+        }
+        const listeners = gateway.spec?.listeners ?? [];
+        const expectedProtocol = secure ? "HTTPS" : "HTTP";
+        const matchingListeners = listeners.filter(
+          (listener) =>
+            (listener.protocol ?? "").toUpperCase() === expectedProtocol &&
+            (urlPort === undefined || listener.port === urlPort),
+        );
         if (secure) {
-          const hasTls = (gateway.spec?.listeners ?? []).some(
-            (listener) =>
-              listener.protocol.toUpperCase() === "HTTPS" &&
-              (listener.tls?.certificateRefs?.length ?? 0) > 0,
+          const hasTls = matchingListeners.some(
+            (listener) => (listener.tls?.certificateRefs?.length ?? 0) > 0,
           );
           if (!hasTls) {
             return {
@@ -667,8 +685,15 @@ export function executeExec(
               output: `curl: (35) SSL connect error\nno TLS certificate matches ${host}`,
             };
           }
+        } else if (listeners.length > 0 && matchingListeners.length === 0) {
+          return {
+            ok: false,
+            output: `curl: (7) Failed to connect to ${host} port ${urlPort ?? 80}: Connection refused`,
+          };
         }
-        const backendRef = gwRoute.rule.backendRefs?.[0];
+        const backendRef = [...(gwRoute.rule.backendRefs ?? [])]
+          .filter((ref) => (ref.weight ?? 1) > 0)
+          .sort((left, right) => (right.weight ?? 1) - (left.weight ?? 1))[0];
         const gwService =
           backendRef === undefined
             ? undefined
@@ -691,7 +716,7 @@ export function executeExec(
         }
         if (!ingressAllowed(ctx, gwBackend, pod, backendRef.port)) {
           return {
-            ok: true,
+            ok: !failOnHttpError,
             output: `HTTP/1.1 403 Forbidden\nContent-Type: text/plain\n\nNetworkPolicy denied access to ${gwService.metadata.name}`,
           };
         }
@@ -741,7 +766,7 @@ export function executeExec(
 
     if (!ingressAllowed(ctx, backend, pod, route.rule.servicePort)) {
       return {
-        ok: true,
+        ok: !failOnHttpError,
         output: `HTTP/1.1 403 Forbidden\nContent-Type: text/plain\n\nNetworkPolicy denied access to ${service.metadata.name}`,
       };
     }

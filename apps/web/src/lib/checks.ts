@@ -270,9 +270,13 @@ function matchesCommand(
   }
 
   if (check.target !== undefined) {
-    const matchesRaw = "target" in command && command.target === check.target;
-    const matchesResolved = "resolvedTarget" in command && command.resolvedTarget === check.target;
-    if (!matchesRaw && !matchesResolved) {
+    const target = check.target;
+    const matchesRaw = "target" in command && command.target === target;
+    const matchesResolved = "resolvedTarget" in command && command.resolvedTarget === target;
+    const matchesExecArg =
+      command.verb === "exec" &&
+      command.args.some((arg) => arg.toLowerCase().includes(target.toLowerCase()));
+    if (!matchesRaw && !matchesResolved && !matchesExecArg) {
       return false;
     }
   }
