@@ -64,5 +64,5 @@ checks:
 hints:
   - "Find it: kubectl get pods -n kube-system"
   - "Inspect it: kubectl describe pod etcd-master-1 -n kube-system"
-  - "The simulator cannot execute etcdctl, so focus on locating the member and the restore order."
+  - "This lesson's checkpoints focus on locating the etcd member and the restore order (you can also try simulated `etcdctl snapshot save|status|restore` commands)."
 solution: Take snapshots with etcdctl snapshot save, stop the control plane, restore with etcdctl snapshot restore, then restart components.

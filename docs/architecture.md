@@ -448,8 +448,8 @@ The 10k-*concurrent* interpretation is at the end.
   `cache-control: public, max-age=31536000, immutable`; `index.html` no-cache.
   Add a CDN only on the bandwidth/latency trigger (§14).
 - One Envoy instance at launch; a second only when HA is required.
-- No service worker at launch; add one only if offline repeat visits are
-  measured as a retention problem.
+- A build-time PWA service worker (`apps/web/public/sw.js`) precaches all
+  emitted static assets with content-hashed cache names for offline repeat visits.
 
 ### App tier
 
@@ -762,7 +762,7 @@ kubectl parser, `content`, `ui`), GitHub OAuth + `/me` + `/progress` +
 pod-lifecycle visualization, Vitest + Playwright E2E.
 
 **Explicitly deferred**: Redis, PgBouncer, read replica, partitioning, CDN,
-Loki, Tempo, Alloy, Orval, Storybook, service worker, leaderboards, Kubernetes,
+Loki, Tempo, Alloy, Orval, Storybook, leaderboards, Kubernetes,
 vcluster sandbox, `lesson_runs` telemetry, MDX (Markdown first).
 
 **Rule: no new infrastructure without a measured trigger.**

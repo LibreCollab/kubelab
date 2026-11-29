@@ -1444,6 +1444,19 @@ export function executePatch(
   updatedMeta.uid = object.metadata.uid;
   updatedMeta.creationTick = object.metadata.creationTick;
   normalizeManifest(updated);
+  if (updated.kind === "Service") {
+    const spec = updated.spec as Record<string, unknown> | undefined;
+    if (spec?.type === "NodePort" && Array.isArray(spec.ports)) {
+      for (const port of spec.ports as unknown[]) {
+        if (typeof port === "object" && port !== null) {
+          const servicePort = port as Record<string, unknown>;
+          if (servicePort.nodePort === undefined) {
+            servicePort.nodePort = ctx.nextNodePort();
+          }
+        }
+      }
+    }
+  }
 
   ctx.store.upsert(updated as unknown as KubeObject);
   return { ok: true, output: `${entry.kind.toLowerCase()}/${command.name} patched` };

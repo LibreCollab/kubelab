@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type KubeNetworkPolicy, SimEngine } from "./index";
+import { type KubeNetworkPolicy, type Pod, SimEngine } from "./index";
 
 function createEngine(): SimEngine {
   const engine = new SimEngine({ intervalMs: 1000 });
@@ -636,5 +636,69 @@ spec:
     engine.step();
     expect(engine.execute("kubectl get pdb db-pdb").output).toContain("db-pdb");
     expect(engine.execute("kubectl drain node-1 --ignore-daemonsets").ok).toBe(false);
+  });
+
+  it("allocates podIP on pre-scheduled Pods, handles selectorless NetPol/PDB, portless Services, and NodePort patch allocation", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      files: {
+        "manual-pod.yaml": `apiVersion: v1
+kind: Pod
+metadata:
+  name: pinned
+  labels:
+    app: pinned
+spec:
+  nodeName: node-1
+  containers:
+    - name: app
+      image: nginx
+`,
+        "minimal.yaml": `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bare-netpol
+spec:
+  policyTypes:
+    - Ingress
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: bare-pdb
+spec:
+  minAvailable: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: headless-portless
+spec:
+  clusterIP: None
+  selector:
+    app: pinned
+`,
+      },
+    });
+
+    expect(engine.execute("kubectl apply -f manual-pod.yaml").ok).toBe(true);
+    engine.step();
+    const pinned = engine.store.get<Pod>("Pod", "pinned");
+    expect(pinned?.status.phase).toBe("Running");
+    expect(pinned?.status.podIP).toMatch(/^10\.244\./);
+
+    expect(engine.execute("kubectl apply -f minimal.yaml").ok).toBe(true);
+    engine.step();
+    expect(engine.execute("kubectl get netpol bare-netpol").ok).toBe(true);
+    expect(engine.execute("kubectl get svc headless-portless").ok).toBe(true);
+    expect(engine.execute("kubectl get endpoints headless-portless").ok).toBe(true);
+
+    // Patching ClusterIP Service to NodePort allocates a nodePort
+    expect(engine.execute("kubectl expose pod pinned --port=80").ok).toBe(true);
+    expect(engine.execute(`kubectl patch svc pinned -p '{"spec":{"type":"NodePort"}}'`).ok).toBe(
+      true,
+    );
+    expect(engine.execute("kubectl get svc pinned").output).toMatch(/80:3\d{4}\/80/);
   });
 });

@@ -535,7 +535,7 @@ export class SimEngine {
         status: {
           ...pod.status,
           phase: "Running",
-          ...(pod.status.podIP === undefined ? {} : { podIP: pod.status.podIP }),
+          podIP: pod.status.podIP ?? this.#ctx.nextPodIp(),
           containerStatuses:
             pod.status.containerStatuses ??
             pod.spec.containers.map((container) => ({

@@ -390,9 +390,11 @@ export function normalizeManifest(manifest: Record<string, unknown>): void {
     return;
   }
   if (kind === "Service") {
-    const ports = spec?.ports;
-    if (Array.isArray(ports)) {
-      for (const port of ports) {
+    if (spec !== undefined) {
+      if (!Array.isArray(spec.ports)) {
+        spec.ports = [];
+      }
+      for (const port of spec.ports as unknown[]) {
         if (typeof port === "object" && port !== null) {
           const entry = port as Record<string, unknown>;
           if (entry.targetPort === undefined && typeof entry.port === "number") {
@@ -403,10 +405,10 @@ export function normalizeManifest(manifest: Record<string, unknown>): void {
     }
     return;
   }
-  if (kind === "NetworkPolicy" && spec !== undefined) {
-    if ("podSelector" in spec) {
-      spec.podSelector = unwrapLabelSelector(spec.podSelector);
-    }
+  if (kind === "NetworkPolicy") {
+    const netSpec = spec ?? {};
+    manifest.spec = netSpec;
+    netSpec.podSelector = unwrapLabelSelector(netSpec.podSelector);
     const normalizePeers = (rules: unknown, peerKey: "from" | "to") => {
       if (!Array.isArray(rules)) {
         return;
@@ -433,14 +435,14 @@ export function normalizeManifest(manifest: Record<string, unknown>): void {
         }
       }
     };
-    normalizePeers(spec.ingress, "from");
-    normalizePeers(spec.egress, "to");
+    normalizePeers(netSpec.ingress, "from");
+    normalizePeers(netSpec.egress, "to");
     return;
   }
-  if (kind === "PodDisruptionBudget" && spec !== undefined) {
-    if ("selector" in spec) {
-      spec.selector = unwrapLabelSelector(spec.selector);
-    }
+  if (kind === "PodDisruptionBudget") {
+    const pdbSpec = spec ?? {};
+    manifest.spec = pdbSpec;
+    pdbSpec.selector = unwrapLabelSelector(pdbSpec.selector);
     return;
   }
   if (
