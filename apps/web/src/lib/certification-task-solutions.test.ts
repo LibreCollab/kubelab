@@ -45,7 +45,13 @@ function solutionCommand(
   const ns = namespaceFlag(namespace);
 
   if (check.verb === "get") {
-    return `kubectl get ${resource}${name === "" ? "" : ` ${name}`}${ns}`;
+    const outputFlag =
+      raw.output === "jsonpath"
+        ? " -o jsonpath='{.items[*].metadata.name}'"
+        : raw.output === "custom-columns"
+          ? " -o custom-columns=NAME:.metadata.name"
+          : "";
+    return `kubectl get ${resource}${name === "" ? "" : ` ${name}`}${ns}${outputFlag}`;
   }
   if (check.verb === "describe") {
     return `kubectl describe ${resource}${name === "" ? "" : ` ${name}`}${ns}`;
@@ -68,6 +74,41 @@ function solutionCommand(
   }
   if (check.verb === "set") {
     return `kubectl set image ${resource}/${name} ${String(raw.container)}=${String(raw.image)}${ns}`;
+  }
+  if (check.verb === "cordon" || check.verb === "uncordon") {
+    return `kubectl ${check.verb} ${String(raw.node)}`;
+  }
+  if (check.verb === "drain") {
+    return `kubectl drain ${String(raw.node)} --ignore-daemonsets`;
+  }
+  if (check.verb === "etcdctl") {
+    const file = String(raw.file ?? "/tmp/etcd.db");
+    if (raw.action === "snapshot-save") {
+      return `etcdctl snapshot save ${file}`;
+    }
+    if (raw.action === "snapshot-status") {
+      return `etcdctl snapshot status ${file}`;
+    }
+    return `etcdctl snapshot restore ${file} --data-dir=/var/lib/etcd-restored`;
+  }
+  if (check.verb === "kubeadm") {
+    if (raw.action === "version") {
+      return "kubeadm version";
+    }
+    if (raw.action === "upgrade-plan") {
+      return "kubeadm upgrade plan";
+    }
+    if (raw.action === "upgrade-apply") {
+      return `kubeadm upgrade apply ${String(raw.version ?? "v1.31.2")}`;
+    }
+    return "kubeadm upgrade node";
+  }
+  if (check.verb === "crictl") {
+    if (raw.action === "ps") {
+      return "crictl ps";
+    }
+    const firstPod = engine.store.list<Pod>("Pod")[0]?.metadata.name ?? "payment";
+    return `crictl ${String(raw.action)} ${String(raw.target ?? firstPod)}`;
   }
   return undefined;
 }

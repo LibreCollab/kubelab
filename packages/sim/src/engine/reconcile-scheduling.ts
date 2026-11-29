@@ -319,6 +319,9 @@ export function quotaError(ctx: EngineContext, pod: Pod): string | undefined {
 }
 
 export function podFitsNode(ctx: EngineContext, node: KubeNode, pod: Pod): boolean {
+  if (node.spec?.unschedulable === true) {
+    return false;
+  }
   if (!nodeMatchesPod(node, pod)) {
     return false;
   }

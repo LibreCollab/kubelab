@@ -1,7 +1,7 @@
 import { stringify as stringifyYaml } from "yaml";
 import { resolveServiceDns } from "../dns";
 import { MAX_REPLICAS, type ParsedCommand } from "../kubectl";
-import { isPodReady } from "../selectors";
+import { isPodReady, matchesLabels } from "../selectors";
 import type {
   CommandResult,
   KubeConfigMap,
@@ -9,9 +9,11 @@ import type {
   KubeDeployment,
   KubeIngress,
   KubeJob,
+  KubeNode,
   KubeObject,
   KubePersistentVolume,
   KubePersistentVolumeClaim,
+  KubePodDisruptionBudget,
   KubeRole,
   KubeRoleBinding,
   KubeSecret,
@@ -1445,4 +1447,117 @@ export function executePatch(
 
   ctx.store.upsert(updated as unknown as KubeObject);
   return { ok: true, output: `${entry.kind.toLowerCase()}/${command.name} patched` };
+}
+
+export function executeCordon(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "cordon" | "uncordon" }>,
+): CommandResult {
+  const node = ctx.store.get<KubeNode>("Node", command.node, "");
+  if (node === undefined) {
+    return notFound("nodes", command.node);
+  }
+  const unschedulable = command.verb === "cordon";
+  ctx.store.upsert({
+    ...node,
+    spec: { ...node.spec, unschedulable },
+  });
+  return {
+    ok: true,
+    output: `node/${command.node} ${unschedulable ? "cordoned" : "uncordoned"}`,
+  };
+}
+
+export function executeDrain(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "drain" }>,
+): CommandResult {
+  const node = ctx.store.get<KubeNode>("Node", command.node, "");
+  if (node === undefined) {
+    return notFound("nodes", command.node);
+  }
+
+  // Cordon the node first, matching kubectl drain behavior.
+  ctx.store.upsert({
+    ...node,
+    spec: { ...node.spec, unschedulable: true },
+  });
+
+  const nodePods = ctx.store.list<Pod>("Pod").filter((pod) => pod.spec.nodeName === command.node);
+  const daemonSetPods = nodePods.filter((pod) => pod.metadata.labels.daemonset !== undefined);
+  if (daemonSetPods.length > 0 && !command.ignoreDaemonSets) {
+    return {
+      ok: false,
+      output: `error: cannot delete DaemonSet-managed Pods (use --ignore-daemonsets to ignore): ${daemonSetPods
+        .map((pod) => `${pod.metadata.namespace}/${pod.metadata.name}`)
+        .join(", ")}`,
+    };
+  }
+
+  const evictable = nodePods.filter((pod) => pod.metadata.labels.daemonset === undefined);
+  const pdbs = ctx.store.list<KubePodDisruptionBudget>("PodDisruptionBudget");
+  for (const pod of evictable) {
+    for (const pdb of pdbs) {
+      if (
+        pdb.metadata.namespace === pod.metadata.namespace &&
+        matchesLabels(pod.metadata.labels, pdb.spec.selector) &&
+        pdb.status.disruptionsAllowed <= 0
+      ) {
+        return {
+          ok: false,
+          output: `error when evicting pods/"${pod.metadata.name}" -n "${pod.metadata.namespace}": Cannot evict pod as it would violate the pod's disruption budget (${pdb.metadata.name}).`,
+        };
+      }
+    }
+  }
+
+  const lines = [`node/${command.node} cordoned`];
+  for (const pod of evictable) {
+    ctx.store.delete("Pod", pod.metadata.name, pod.metadata.namespace);
+    ctx.events.emit({ type: "pod.deleted", tick: ctx.clock.tick, pod });
+    lines.push(`evicting pod ${pod.metadata.namespace}/${pod.metadata.name}`);
+  }
+  lines.push(`node/${command.node} drained`);
+  return { ok: true, output: lines.join("\n") };
+}
+
+export function executeTaint(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "taint" }>,
+): CommandResult {
+  const node = ctx.store.get<KubeNode>("Node", command.node, "");
+  if (node === undefined) {
+    return notFound("nodes", command.node);
+  }
+  const existing = [...(node.spec?.taints ?? [])];
+  if (command.remove) {
+    const filtered = existing.filter(
+      (taint) => !(taint.key === command.key && taint.effect === command.effect),
+    );
+    if (filtered.length === existing.length) {
+      return {
+        ok: false,
+        output: `error: taint "${command.key}:${command.effect}" not found`,
+      };
+    }
+    ctx.store.upsert({
+      ...node,
+      spec: { ...node.spec, taints: filtered },
+    });
+    return { ok: true, output: `node/${command.node} untainted` };
+  }
+
+  const next = existing.filter(
+    (taint) => !(taint.key === command.key && taint.effect === command.effect),
+  );
+  next.push({
+    key: command.key,
+    ...(command.value === undefined ? {} : { value: command.value }),
+    effect: command.effect,
+  });
+  ctx.store.upsert({
+    ...node,
+    spec: { ...node.spec, taints: next },
+  });
+  return { ok: true, output: `node/${command.node} tainted` };
 }

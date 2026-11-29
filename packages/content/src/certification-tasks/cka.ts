@@ -1525,4 +1525,149 @@ spec:
       describe("Inspected PVC", "persistentvolumeclaims", "db-data"),
     ],
   },
+  {
+    id: "cka-etcd-backup-restore",
+    title: "Cluster admin: etcd snapshot backup and restore",
+    unit: "control-plane",
+    instruction:
+      "Save a simulated etcd snapshot to /tmp/etcd-backup.db, verify its status, and restore it to /var/lib/etcd-restored.",
+    scenario: scenario({}, [pod("api", { app: "api" }, "10.244.0.51")]),
+    checks: [
+      {
+        type: "command",
+        label: "Saved etcd snapshot",
+        verb: "etcdctl",
+        action: "snapshot-save",
+        file: "/tmp/etcd-backup.db",
+      },
+      {
+        type: "command",
+        label: "Verified snapshot status",
+        verb: "etcdctl",
+        action: "snapshot-status",
+        file: "/tmp/etcd-backup.db",
+      },
+      {
+        type: "command",
+        label: "Restored etcd snapshot",
+        verb: "etcdctl",
+        action: "snapshot-restore",
+        file: "/tmp/etcd-backup.db",
+      },
+    ],
+  },
+  {
+    id: "cka-kubeadm-upgrade",
+    title: "Cluster admin: kubeadm control-plane and node upgrade",
+    unit: "control-plane",
+    instruction:
+      "Check the kubeadm upgrade plan, upgrade the control plane to v1.31.2, upgrade worker nodes, and verify node versions.",
+    scenario: scenario(
+      {},
+      [],
+      [
+        {
+          name: "control-plane",
+          cpu: "4",
+          memory: "8Gi",
+          labels: { "node-role.kubernetes.io/control-plane": "" },
+        },
+        { name: "worker-1", cpu: "4", memory: "8Gi" },
+      ],
+    ),
+    checks: [
+      {
+        type: "command",
+        label: "Checked upgrade plan",
+        verb: "kubeadm",
+        action: "upgrade-plan",
+      },
+      {
+        type: "command",
+        label: "Applied control-plane upgrade to v1.31.2",
+        verb: "kubeadm",
+        action: "upgrade-apply",
+        version: "v1.31.2",
+      },
+      {
+        type: "command",
+        label: "Upgraded worker node config",
+        verb: "kubeadm",
+        action: "upgrade-node",
+      },
+      get("Verified node versions", "nodes"),
+    ],
+  },
+  {
+    id: "cka-node-drain-maintenance",
+    title: "Cluster admin: drain and uncordon a worker node",
+    unit: "scheduling",
+    instruction:
+      "Drain worker-1 for maintenance (ignoring DaemonSets), verify node status, then uncordon worker-1.",
+    scenario: scenario(
+      {},
+      [
+        {
+          kind: "Pod",
+          metadata: { name: "web-1", labels: { app: "web" } },
+          spec: { nodeName: "worker-1", containers: [{ name: "web", image: "nginx" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.1.10",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "Pod",
+          metadata: { name: "agent-1", labels: { daemonset: "node-agent" } },
+          spec: { nodeName: "worker-1", containers: [{ name: "agent", image: "busybox" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.1.11",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+      ],
+      [
+        { name: "worker-1", cpu: "4", memory: "8Gi" },
+        { name: "worker-2", cpu: "4", memory: "8Gi" },
+      ],
+    ),
+    checks: [
+      {
+        type: "command",
+        label: "Drained worker-1",
+        verb: "drain",
+        node: "worker-1",
+      },
+      get("Checked node status", "nodes"),
+      {
+        type: "command",
+        label: "Uncordoned worker-1",
+        verb: "uncordon",
+        node: "worker-1",
+      },
+    ],
+  },
+  {
+    id: "cka-jsonpath-query",
+    title: "Cluster admin: extract Pod metadata with JSONPath",
+    unit: "control-plane",
+    instruction:
+      "Query the Pods list with -o jsonpath to extract Pod names/IPs and inspect nodes with custom columns or get.",
+    scenario: scenario({}, [
+      pod("web-a", { app: "web" }, "10.244.0.61"),
+      pod("web-b", { app: "web" }, "10.244.0.62"),
+    ]),
+    checks: [
+      {
+        type: "command",
+        label: "Queried Pods with JSONPath",
+        verb: "get",
+        resource: "pods",
+        output: "jsonpath",
+      },
+      get("Listed nodes", "nodes"),
+    ],
+  },
 ];

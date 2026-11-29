@@ -1,5 +1,8 @@
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { buildPrecacheManifest } from "./src/lib/pwa-precache";
 
 const apiTarget = process.env.KUBELAB_API_PROXY ?? "http://localhost:8080";
 const webPort = Number(process.env.KUBELAB_WEB_PORT ?? "5173");
@@ -35,8 +38,52 @@ function cspMeta(): Plugin {
   };
 }
 
+function collectFiles(rootDir: string, currentDir = rootDir): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
+    const fullPath = join(currentDir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectFiles(rootDir, fullPath));
+    } else if (entry.isFile()) {
+      results.push(relative(rootDir, fullPath));
+    }
+  }
+  return results;
+}
+
+function pwaPrecache(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "kubelab-pwa-precache",
+    apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const swPath = join(outDir, "sw.js");
+      let source: string;
+      try {
+        source = readFileSync(swPath, "utf8");
+      } catch {
+        return;
+      }
+      const manifest = buildPrecacheManifest(collectFiles(outDir));
+      const updated = source
+        .replace(
+          'const CACHE_NAME = "kubelab-static-dev";',
+          `const CACHE_NAME = ${JSON.stringify(manifest.cacheName)};`,
+        )
+        .replace(
+          'const CORE_ASSETS = ["/", "/index.html", "/favicon.svg", "/manifest.webmanifest"];',
+          `const CORE_ASSETS = ${JSON.stringify(manifest.urls)};`,
+        );
+      writeFileSync(swPath, updated, "utf8");
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), cspMeta()],
+  plugins: [react(), cspMeta(), pwaPrecache()],
   resolve: {
     dedupe: ["react", "react-dom"],
   },

@@ -25,6 +25,8 @@ export interface KubeNode extends KubeObject {
   kind: "Node";
   spec?: {
     taints?: NodeTaint[];
+    unschedulable?: boolean;
+    version?: string;
   };
   status: {
     ready: boolean;

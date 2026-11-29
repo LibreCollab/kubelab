@@ -1,17 +1,20 @@
 import type { IngressRule } from "../types";
 
-export type OutputFormat = "table" | "wide" | "yaml";
+export type OutputFormat = "table" | "wide" | "yaml" | "jsonpath" | "custom-columns";
 
 export type ParsedCommand =
   | {
       verb: "get";
       resource: string;
+      resources?: string[];
       name?: string;
       namespace: string;
       allNamespaces: boolean;
       selector: Record<string, string>;
       showLabels: boolean;
       output: OutputFormat;
+      jsonPath?: string;
+      customColumns?: string;
     }
   | {
       verb: "run";
@@ -167,6 +170,40 @@ export type ParsedCommand =
       patch: string;
       patchType: "strategic" | "merge" | "json";
       namespace: string;
+    }
+  | { verb: "cordon"; node: string }
+  | { verb: "uncordon"; node: string }
+  | {
+      verb: "drain";
+      node: string;
+      ignoreDaemonSets: boolean;
+      deleteEmptyDirData: boolean;
+      force: boolean;
+    }
+  | {
+      verb: "taint";
+      node: string;
+      key: string;
+      value?: string;
+      effect: "NoSchedule" | "PreferNoSchedule" | "NoExecute";
+      remove: boolean;
+    }
+  | {
+      verb: "etcdctl";
+      action: "snapshot-save" | "snapshot-status" | "snapshot-restore";
+      file: string;
+      dataDir?: string;
+    }
+  | {
+      verb: "kubeadm";
+      action: "version" | "upgrade-plan" | "upgrade-apply" | "upgrade-node";
+      version?: string;
+    }
+  | {
+      verb: "crictl";
+      action: "ps" | "logs" | "inspect";
+      target?: string;
+      all?: boolean;
     }
   | { verb: "help" };
 

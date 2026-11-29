@@ -1,4 +1,4 @@
-const CACHE_NAME = "kubelab-static-v1";
+const CACHE_NAME = "kubelab-static-dev";
 const CORE_ASSETS = ["/", "/index.html", "/favicon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

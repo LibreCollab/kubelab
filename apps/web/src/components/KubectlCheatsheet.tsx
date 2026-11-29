@@ -82,6 +82,46 @@ const ENTRIES: CheatEntry[] = [
     label: "Check Group access",
     command: "kubectl auth can-i get pods --as=<user> --as-group=<group>",
   },
+  {
+    category: "Query",
+    label: "Get multiple resource types",
+    command: "kubectl get deploy,svc,pods",
+  },
+  {
+    category: "Query",
+    label: "Extract names with JSONPath",
+    command: "kubectl get pods -o jsonpath='{.items[*].metadata.name}'",
+  },
+  {
+    category: "Query",
+    label: "Custom columns table",
+    command: "kubectl get pods -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName",
+  },
+  {
+    category: "Admin",
+    label: "Drain a worker node",
+    command: "kubectl drain <node> --ignore-daemonsets",
+  },
+  {
+    category: "Admin",
+    label: "Taint a node",
+    command: "kubectl taint nodes <node> dedicated=gpu:NoSchedule",
+  },
+  {
+    category: "Admin",
+    label: "Backup etcd snapshot",
+    command: "etcdctl snapshot save /tmp/etcd.db",
+  },
+  {
+    category: "Admin",
+    label: "Upgrade control plane",
+    command: "kubeadm upgrade plan",
+  },
+  {
+    category: "Runtime",
+    label: "List containers via crictl",
+    command: "crictl ps",
+  },
 ];
 
 export function KubectlCheatsheet() {

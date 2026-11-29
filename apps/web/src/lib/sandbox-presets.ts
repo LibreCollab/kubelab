@@ -46,7 +46,7 @@ spec:
     description:
       "Frontend Deployment, backend Service, ConfigMap, and Ingress wired across two nodes.",
     suggestedCommands: [
-      "kubectl get pods -o wide",
+      "kubectl get deploy,svc,ing,pods",
       "kubectl scale deployment web --replicas=3",
       "kubectl exec client -- curl http://web",
     ],

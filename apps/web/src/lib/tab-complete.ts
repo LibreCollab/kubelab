@@ -6,14 +6,16 @@ export interface CompletionResult {
   candidates: string[];
 }
 
-const BINARIES = ["kubectl", "helm", "argocd"];
+const BINARIES = ["kubectl", "helm", "argocd", "etcdctl", "kubeadm", "crictl"];
 
 const KUBECTL_VERBS = [
   "apply",
   "auth",
+  "cordon",
   "create",
   "delete",
   "describe",
+  "drain",
   "edit",
   "exec",
   "expose",
@@ -26,10 +28,13 @@ const KUBECTL_VERBS = [
   "run",
   "scale",
   "set",
+  "taint",
   "top",
+  "uncordon",
 ];
 
 const RESOURCE_TYPES = [
+  "all",
   "configmaps",
   "cronjobs",
   "daemonsets",
@@ -190,6 +195,30 @@ function candidatesForContext(
   }
 
   const binary = tokensBefore[0];
+  if (binary === "etcdctl") {
+    if (tokensBefore.length === 1) {
+      return ["snapshot"];
+    }
+    if (tokensBefore.length === 2 && tokensBefore[1] === "snapshot") {
+      return ["save", "status", "restore"];
+    }
+    return [];
+  }
+  if (binary === "kubeadm") {
+    if (tokensBefore.length === 1) {
+      return ["version", "upgrade"];
+    }
+    if (tokensBefore.length === 2 && tokensBefore[1] === "upgrade") {
+      return ["plan", "apply", "node"];
+    }
+    return [];
+  }
+  if (binary === "crictl") {
+    if (tokensBefore.length === 1) {
+      return ["ps", "logs", "inspect"];
+    }
+    return [];
+  }
   if (binary !== "kubectl" && binary !== "k") {
     return [];
   }
@@ -252,6 +281,20 @@ function candidatesForContext(
 
   if (verb === "logs" || verb === "exec") {
     return positional.length === 0 ? objectNamesForKind(engine, "Pod", namespace) : [];
+  }
+
+  if (verb === "cordon" || verb === "uncordon" || verb === "drain") {
+    return positional.length === 0 ? objectNamesForKind(engine, "Node", "") : [];
+  }
+
+  if (verb === "taint") {
+    if (positional.length === 0) {
+      return ["nodes"];
+    }
+    if (positional.length === 1) {
+      return objectNamesForKind(engine, "Node", "");
+    }
+    return [];
   }
 
   if (verb === "rollout") {

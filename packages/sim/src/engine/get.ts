@@ -39,14 +39,27 @@ import {
   parseMemoryBytes,
   replicaSetPods,
 } from "./helpers";
+import { evaluateCustomColumns, evaluateJsonPath } from "./jsonpath";
 import { servicePods } from "./network-policy";
 
 export function executeGet(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "get" }>,
 ): CommandResult {
+  if (command.resources !== undefined && command.resources.length > 0) {
+    return executeGetMulti(ctx, command, command.resources);
+  }
+
   if (command.output === "yaml") {
     return getYaml(ctx, command);
+  }
+
+  if (command.output === "jsonpath") {
+    return getJsonPath(ctx, command);
+  }
+
+  if (command.output === "custom-columns") {
+    return getCustomColumns(ctx, command);
   }
 
   if (command.resource === "pods") {
@@ -172,10 +185,101 @@ export function executeGet(
   };
 }
 
-function getYaml(
+function executeGetMulti(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "get" }>,
+  resources: string[],
 ): CommandResult {
+  const { resources: _ignored, ...baseCommand } = command;
+  if (
+    command.output === "yaml" ||
+    command.output === "jsonpath" ||
+    command.output === "custom-columns"
+  ) {
+    const collected: unknown[] = [];
+    for (const resource of resources) {
+      const resolved = resolveObjectsForGet(ctx, { ...baseCommand, resource });
+      if ("error" in resolved) {
+        return resolved.error;
+      }
+      collected.push(...resolved.objects);
+    }
+    if (collected.length === 0) {
+      return noResources(ctx, command);
+    }
+    if (command.output === "yaml") {
+      return {
+        ok: true,
+        output: collected.map((object) => stringifyYaml(object).trimEnd()).join("\n---\n"),
+      };
+    }
+    if (command.output === "jsonpath") {
+      return {
+        ok: true,
+        output: evaluateJsonPath(
+          { apiVersion: "v1", kind: "List", items: collected },
+          command.jsonPath ?? "",
+        ),
+      };
+    }
+    const { headers, rows } = evaluateCustomColumns(collected, command.customColumns ?? "");
+    return { ok: true, output: formatTable(headers, rows) };
+  }
+
+  const sections: string[] = [];
+  for (const resource of resources) {
+    const single = executeGet(ctx, { ...baseCommand, resource });
+    if (!single.ok) {
+      return single;
+    }
+    if (!single.output.startsWith("No resources found")) {
+      sections.push(prefixMultiTable(resource, single.output));
+    }
+  }
+  if (sections.length === 0) {
+    return noResources(ctx, command);
+  }
+  return { ok: true, output: sections.join("\n\n") };
+}
+
+function prefixMultiTable(resource: string, table: string): string {
+  const prefixes: Record<string, string> = {
+    pods: "pod",
+    services: "service",
+    deployments: "deployment.apps",
+    replicasets: "replicaset.apps",
+    daemonsets: "daemonset.apps",
+    statefulsets: "statefulset.apps",
+    jobs: "job.batch",
+    cronjobs: "cronjob.batch",
+    ingresses: "ingress.networking.k8s.io",
+    configmaps: "configmap",
+    secrets: "secret",
+    endpoints: "endpoints",
+    persistentvolumeclaims: "persistentvolumeclaim",
+    networkpolicies: "networkpolicy.networking.k8s.io",
+  };
+  const prefix = prefixes[resource] ?? resource;
+  const lines = table.split("\n");
+  if (lines.length <= 1) {
+    return table;
+  }
+  return [
+    lines[0],
+    ...lines.slice(1).map((line) => {
+      const firstSpace = line.indexOf(" ");
+      if (firstSpace === -1) {
+        return `${prefix}/${line}`;
+      }
+      return `${prefix}/${line.slice(0, firstSpace)}${line.slice(firstSpace)}`;
+    }),
+  ].join("\n");
+}
+
+function resolveObjectsForGet(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "get" }>,
+): { objects: unknown[]; clusterScoped: boolean } | { error: CommandResult } {
   const resources: Record<string, { kind: string; clusterScoped?: boolean }> = {
     pods: { kind: "Pod" },
     nodes: { kind: "Node", clusterScoped: true },
@@ -205,6 +309,7 @@ function getYaml(
     horizontalpodautoscalers: { kind: "HorizontalPodAutoscaler" },
     events: { kind: "Event" },
   };
+
   if (command.resource === "endpoints") {
     const services = command.name
       ? [ctx.store.get<KubeService>("Service", command.name, command.namespace)].filter(
@@ -215,14 +320,11 @@ function getYaml(
           command.allNamespaces ? undefined : command.namespace,
         );
     if (command.name !== undefined && services.length === 0) {
-      return notFound("endpoints", command.name);
+      return { error: notFound("endpoints", command.name) };
     }
     const filteredServices = services
       .filter((service) => matchesLabels(service.metadata.labels, command.selector))
       .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name));
-    if (filteredServices.length === 0) {
-      return noResources(ctx, command);
-    }
     const endpointObjects = filteredServices.map((service) => {
       const readyPods = servicePods(ctx, service);
       const ports = service.spec.ports.map((port) => ({ port: port.targetPort }));
@@ -243,18 +345,17 @@ function getYaml(
               ],
       };
     });
-    return {
-      ok: true,
-      output: endpointObjects.map((object) => stringifyYaml(object).trimEnd()).join("\n---\n"),
-    };
+    return { objects: endpointObjects, clusterScoped: false };
   }
 
   const known = resources[command.resource];
   const custom = known === undefined ? ctx.customKind(command.resource) : undefined;
   if (custom !== undefined && ctx.store.list(custom).length === 0) {
     return {
-      ok: false,
-      output: `error: the server doesn't have a resource type "${command.resource}" in this lesson`,
+      error: {
+        ok: false,
+        output: `error: the server doesn't have a resource type "${command.resource}" in this lesson`,
+      },
     };
   }
   const target = known ?? { kind: custom as string };
@@ -270,7 +371,7 @@ function getYaml(
     : ctx.store.list<KubeObject>(target.kind, namespace);
 
   if (command.name !== undefined && objects.length === 0) {
-    return notFound(command.resource, command.name);
+    return { error: notFound(command.resource, command.name) };
   }
 
   const selector = Object.entries(command.selector);
@@ -278,20 +379,69 @@ function getYaml(
     .filter((object) => selector.every(([key, value]) => object.metadata.labels[key] === value))
     .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name));
 
-  if (filtered.length === 0) {
+  return { objects: filtered, clusterScoped: Boolean(target.clusterScoped) };
+}
+
+function getYaml(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "get" }>,
+): CommandResult {
+  const resolved = resolveObjectsForGet(ctx, command);
+  if ("error" in resolved) {
+    return resolved.error;
+  }
+  if (resolved.objects.length === 0) {
     return {
       ok: true,
       output:
-        target.clusterScoped || command.allNamespaces
+        resolved.clusterScoped || command.allNamespaces
           ? "No resources found."
           : `No resources found in ${command.namespace} namespace.`,
     };
   }
-
   return {
     ok: true,
-    output: filtered.map((object) => stringifyYaml(object).trimEnd()).join("\n---\n"),
+    output: resolved.objects.map((object) => stringifyYaml(object).trimEnd()).join("\n---\n"),
   };
+}
+
+function getJsonPath(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "get" }>,
+): CommandResult {
+  const resolved = resolveObjectsForGet(ctx, command);
+  if ("error" in resolved) {
+    return resolved.error;
+  }
+  const data =
+    command.name !== undefined
+      ? resolved.objects[0]
+      : { apiVersion: "v1", kind: "List", items: resolved.objects };
+  return {
+    ok: true,
+    output: evaluateJsonPath(data, command.jsonPath ?? ""),
+  };
+}
+
+function getCustomColumns(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "get" }>,
+): CommandResult {
+  const resolved = resolveObjectsForGet(ctx, command);
+  if ("error" in resolved) {
+    return resolved.error;
+  }
+  if (resolved.objects.length === 0) {
+    return {
+      ok: true,
+      output:
+        resolved.clusterScoped || command.allNamespaces
+          ? "No resources found."
+          : `No resources found in ${command.namespace} namespace.`,
+    };
+  }
+  const { headers, rows } = evaluateCustomColumns(resolved.objects, command.customColumns ?? "");
+  return { ok: true, output: formatTable(headers, rows) };
 }
 
 export function executeTop(
@@ -456,13 +606,14 @@ function getNodes(
     headers.push("LABELS");
   }
   const rows = nodes.map((node) => {
-    const row = [
-      node.metadata.name,
-      node.status.ready ? "Ready" : "NotReady",
-      "<none>",
-      "1d",
-      "v1.37.0",
-    ];
+    const baseStatus = node.status.ready ? "Ready" : "NotReady";
+    const status =
+      node.spec?.unschedulable === true ? `${baseStatus},SchedulingDisabled` : baseStatus;
+    const role =
+      node.metadata.labels["node-role.kubernetes.io/control-plane"] !== undefined
+        ? "control-plane"
+        : "<none>";
+    const row = [node.metadata.name, status, role, "1d", node.spec?.version ?? "v1.30.4"];
     if (command.showLabels) {
       row.push(formatLabels(node.metadata.labels));
     }

@@ -1,13 +1,16 @@
 import { VirtualClock } from "./clock";
 import { executeApply, executeArgocd, executeHelm, executeKustomize } from "./engine/apply";
+import { executeCrictl, executeEtcdctl, executeKubeadm } from "./engine/cluster-admin";
 import {
   executeAuth,
+  executeCordon,
   executeCreateConfigMap,
   executeCreateDeployment,
   executeCreateIngress,
   executeCreateJob,
   executeCreateSecret,
   executeDelete,
+  executeDrain,
   executeEdit,
   executeExec,
   executeExpose,
@@ -18,6 +21,7 @@ import {
   executeScale,
   executeSetEnv,
   executeSetImage,
+  executeTaint,
 } from "./engine/commands";
 import type { EngineContext } from "./engine/context";
 import { executeDescribe } from "./engine/describe";
@@ -387,6 +391,19 @@ export class SimEngine {
         return executeRollout(this.#ctx, parsed);
       case "patch":
         return executePatch(this.#ctx, parsed);
+      case "cordon":
+      case "uncordon":
+        return executeCordon(this.#ctx, parsed);
+      case "drain":
+        return executeDrain(this.#ctx, parsed);
+      case "taint":
+        return executeTaint(this.#ctx, parsed);
+      case "etcdctl":
+        return executeEtcdctl(this.#ctx, parsed);
+      case "kubeadm":
+        return executeKubeadm(this.#ctx, parsed);
+      case "crictl":
+        return executeCrictl(this.#ctx, parsed);
       case "edit":
         return executeEdit(this.#ctx, parsed);
       case "delete":

@@ -40,4 +40,8 @@ export class ClusterStore {
   delete(kind: string, name: string, namespace = "default"): boolean {
     return this.#objects.delete(this.#key(kind, namespace, name));
   }
+
+  size(): number {
+    return this.#objects.size;
+  }
 }

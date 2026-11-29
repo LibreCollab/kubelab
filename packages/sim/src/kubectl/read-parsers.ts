@@ -12,9 +12,52 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
   let namespace = "default";
   let allNamespaces = false;
   let output: OutputFormat = "table";
+  let jsonPath: string | undefined;
+  let customColumns: string | undefined;
   let selector: Record<string, string> = {};
   let showLabels = false;
   const positional: string[] = [];
+
+  const applyOutputFlag = (value: string): ParseError | undefined => {
+    if (value.startsWith("jsonpath=")) {
+      const expr = value.slice("jsonpath=".length);
+      if (expr.length === 0) {
+        return {
+          error: "jsonpath output requires an expression: -o jsonpath='{.items[*].metadata.name}'",
+        };
+      }
+      output = "jsonpath";
+      jsonPath = expr;
+      customColumns = undefined;
+      return undefined;
+    }
+    if (value.startsWith("custom-columns=")) {
+      const spec = value.slice("custom-columns=".length);
+      if (spec.length === 0) {
+        return { error: "custom-columns output requires HEADER:PATH pairs" };
+      }
+      for (const pair of spec.split(",")) {
+        const colon = pair.indexOf(":");
+        if (colon <= 0 || colon === pair.length - 1) {
+          return { error: `invalid custom-columns specification "${pair}"` };
+        }
+      }
+      output = "custom-columns";
+      customColumns = spec;
+      jsonPath = undefined;
+      return undefined;
+    }
+    const format = parseOutput(value);
+    if (format === undefined) {
+      return {
+        error: `unsupported output format "${value}" (use table, wide, yaml, jsonpath=..., or custom-columns=...)`,
+      };
+    }
+    output = format;
+    jsonPath = undefined;
+    customColumns = undefined;
+    return undefined;
+  };
 
   for (let index = 2; index < tokens.length; index += 1) {
     const token = tokens[index];
@@ -75,22 +118,20 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
       if (value === undefined) {
         return { error: `flag needs an argument: ${token}` };
       }
-      const format = parseOutput(value);
-      if (format === undefined) {
-        return { error: `unsupported output format "${value}" (use table, wide, or yaml)` };
+      const err = applyOutputFlag(value);
+      if (err !== undefined) {
+        return err;
       }
-      output = format;
       index += 1;
       continue;
     }
 
     if (token.startsWith("--output=") || token.startsWith("-o=")) {
       const value = token.slice(token.indexOf("=") + 1);
-      const format = parseOutput(value);
-      if (format === undefined) {
-        return { error: `unsupported output format "${value}" (use table, wide, or yaml)` };
+      const err = applyOutputFlag(value);
+      if (err !== undefined) {
+        return err;
       }
-      output = format;
       continue;
     }
 
@@ -109,6 +150,29 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
   const resourceToken = positional[0];
   if (resourceToken === undefined) {
     return { error: "you must specify the type of resource to get" };
+  }
+
+  if (resourceToken.includes(",")) {
+    if (positional.length > 1) {
+      return { error: "cannot specify a resource name with multiple resource types" };
+    }
+    const rawParts = resourceToken.split(",").map((part) => part.trim());
+    if (rawParts.some((part) => part.length === 0 || part.includes("/"))) {
+      return { error: `invalid resource list "${resourceToken}"` };
+    }
+    const resources = Array.from(new Set(rawParts.map((part) => normalizeResource(part))));
+    return {
+      verb: "get",
+      resource: resources[0] ?? resourceToken,
+      resources,
+      namespace,
+      allNamespaces,
+      selector,
+      showLabels,
+      output,
+      ...(jsonPath === undefined ? {} : { jsonPath }),
+      ...(customColumns === undefined ? {} : { customColumns }),
+    };
   }
 
   let resource = resourceToken;
@@ -132,15 +196,33 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
     return { error: "invalid resource/name target" };
   }
 
+  const normalized = normalizeResource(resource);
+  const allResources =
+    normalized === "all"
+      ? [
+          "pods",
+          "services",
+          "deployments",
+          "replicasets",
+          "daemonsets",
+          "statefulsets",
+          "jobs",
+          "cronjobs",
+        ]
+      : undefined;
+
   return {
     verb: "get",
-    resource: normalizeResource(resource),
+    resource: normalized,
+    ...(allResources === undefined ? {} : { resources: allResources }),
     ...(name === undefined ? {} : { name }),
     namespace,
     allNamespaces,
     selector,
     showLabels,
     output,
+    ...(jsonPath === undefined ? {} : { jsonPath }),
+    ...(customColumns === undefined ? {} : { customColumns }),
   };
 }
 

@@ -237,6 +237,30 @@ function matchesCommand(
     }
   }
 
+  if (check.node !== undefined) {
+    if (!("node" in command) || command.node !== check.node) {
+      return false;
+    }
+  }
+
+  if (check.output !== undefined) {
+    if (!("output" in command) || command.output !== check.output) {
+      return false;
+    }
+  }
+
+  if (check.version !== undefined) {
+    if (!("version" in command) || command.version !== check.version) {
+      return false;
+    }
+  }
+
+  if (check.target !== undefined) {
+    if (!("target" in command) || command.target !== check.target) {
+      return false;
+    }
+  }
+
   if (check.action !== undefined) {
     if (!("action" in command) || command.action !== check.action) {
       return false;

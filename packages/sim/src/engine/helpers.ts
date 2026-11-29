@@ -15,7 +15,14 @@ export const HELP = `kubectl controls the Kubelab simulated cluster.
 Supported commands:
   kubectl get pods|deployments|replicasets|services|endpoints|ingresses|configmaps|secrets
   kubectl get pv|pvc|storageclass|networkpolicy|serviceaccount|role|rolebinding|namespace|hpa|events
-  kubectl get nodes [name] [-l selector] [-o yaml]
+  kubectl get nodes [name] [-l selector] [-o wide|yaml|jsonpath=...|custom-columns=...]
+  kubectl get all | kubectl get deploy,svc,pods
+  kubectl cordon|uncordon <node>
+  kubectl drain <node> [--ignore-daemonsets] [--delete-emptydir-data] [--force]
+  kubectl taint nodes <node> <key>=<value>:<NoSchedule|PreferNoSchedule|NoExecute>[-]
+  etcdctl snapshot save|status|restore <file> [--data-dir=<dir>]
+  kubeadm version | kubeadm upgrade plan|apply <version>|node
+  crictl ps [-a] | crictl logs|inspect <container-id>
   kubectl top pods|nodes
   kubectl run <name> --image=<image> [--labels=key=value] [--dry-run=client -o yaml]
   kubectl create deployment <name> --image=<image> [--replicas=N] [--dry-run=client -o yaml]

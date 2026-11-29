@@ -441,7 +441,14 @@ export const certificationDomains: CertificationDomain[] = [
 ];
 
 const additionalDomainTasks: Record<string, string[]> = {
-  "cka-architecture": ["cka-etcd-inspect", "cka-secret-volume", "cka-capstone-rbac"],
+  "cka-architecture": [
+    "cka-etcd-inspect",
+    "cka-secret-volume",
+    "cka-capstone-rbac",
+    "cka-etcd-backup-restore",
+    "cka-kubeadm-upgrade",
+    "cka-jsonpath-query",
+  ],
   "cka-workloads": [
     "cka-resource-guard",
     "cka-affinity-zone",
@@ -450,6 +457,7 @@ const additionalDomainTasks: Record<string, string[]> = {
     "cka-cronjob-report",
     "cka-rollback-drill",
     "cka-capstone-scaling",
+    "cka-node-drain-maintenance",
   ],
   "cka-networking": ["cka-nodeport-service", "cka-capstone-service", "cka-capstone-tls"],
   "cka-storage": ["cka-capstone-storage", "cka-storage-reclaim"],
@@ -504,7 +512,7 @@ const additionalDomainTasks: Record<string, string[]> = {
   ],
   "cks-microservice": ["cks-egress-deny", "cks-capstone-netpol"],
   "cks-supply-chain": ["cks-digest-enforce", "cks-capstone-supply"],
-  "cks-monitoring": ["cks-runtime-class", "cks-capstone-runtime"],
+  "cks-monitoring": ["cks-runtime-class", "cks-capstone-runtime", "cks-crictl-runtime-inspect"],
 };
 
 for (const domain of certificationDomains) {

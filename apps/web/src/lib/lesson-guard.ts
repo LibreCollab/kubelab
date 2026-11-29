@@ -24,7 +24,14 @@ export function guardLessonCommand(input: string, checks: LessonCheck[]): Lesson
     parsed.verb === "argocd" ||
     parsed.verb === "kustomize" ||
     parsed.verb === "apply" ||
-    parsed.verb === "edit"
+    parsed.verb === "edit" ||
+    parsed.verb === "cordon" ||
+    parsed.verb === "uncordon" ||
+    parsed.verb === "drain" ||
+    parsed.verb === "taint" ||
+    parsed.verb === "etcdctl" ||
+    parsed.verb === "kubeadm" ||
+    parsed.verb === "crictl"
   ) {
     return { ok: true };
   }

@@ -1220,3 +1220,135 @@ export function parsePatch(tokens: string[]): ParsedCommand | ParseError {
     namespace,
   };
 }
+
+export function parseCordon(
+  tokens: string[],
+  verb: "cordon" | "uncordon",
+): ParsedCommand | ParseError {
+  const positional: string[] = [];
+  for (let index = 2; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) {
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return unknownFlag(token);
+    }
+    positional.push(token);
+  }
+  if (positional.length !== 1 || positional[0] === undefined) {
+    return { error: `${verb} requires a Node name: kubectl ${verb} <node>` };
+  }
+  return { verb, node: positional[0] };
+}
+
+export function parseDrain(tokens: string[]): ParsedCommand | ParseError {
+  let ignoreDaemonSets = false;
+  let deleteEmptyDirData = false;
+  let force = false;
+  const positional: string[] = [];
+
+  for (let index = 2; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) {
+      continue;
+    }
+    if (token === "--ignore-daemonsets") {
+      ignoreDaemonSets = true;
+      continue;
+    }
+    if (token === "--delete-emptydir-data" || token === "--delete-local-data") {
+      deleteEmptyDirData = true;
+      continue;
+    }
+    if (token === "--force") {
+      force = true;
+      continue;
+    }
+    if (token === "--grace-period" || token === "--timeout") {
+      const value = flagArgument(tokens, index);
+      if (value === undefined) {
+        return { error: `flag needs an argument: ${token}` };
+      }
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("--grace-period=") || token.startsWith("--timeout=")) {
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return unknownFlag(token);
+    }
+    positional.push(token);
+  }
+
+  if (positional.length !== 1 || positional[0] === undefined) {
+    return { error: "drain requires a Node name: kubectl drain <node> --ignore-daemonsets" };
+  }
+
+  return {
+    verb: "drain",
+    node: positional[0],
+    ignoreDaemonSets,
+    deleteEmptyDirData,
+    force,
+  };
+}
+
+export function parseTaint(tokens: string[]): ParsedCommand | ParseError {
+  const positional: string[] = [];
+  for (let index = 2; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) {
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return unknownFlag(token);
+    }
+    positional.push(token);
+  }
+
+  if (positional.length !== 3) {
+    return { error: "taint requires: kubectl taint nodes <node> <key>[=<value>]:<effect>[-]" };
+  }
+  const [resourceToken, node, spec] = positional;
+  if (resourceToken === undefined || normalizeResource(resourceToken) !== "nodes") {
+    return { error: "taint only supports nodes: kubectl taint nodes <node> <taint>" };
+  }
+  if (node === undefined || spec === undefined) {
+    return { error: "taint requires a Node name and taint specification" };
+  }
+
+  const remove = spec.endsWith("-");
+  const body = remove ? spec.slice(0, -1) : spec;
+  const colon = body.lastIndexOf(":");
+  if (colon <= 0) {
+    return { error: `invalid taint specification "${spec}" (expected key=value:Effect)` };
+  }
+  const keyVal = body.slice(0, colon);
+  const effect = body.slice(colon + 1);
+  if (effect !== "NoSchedule" && effect !== "PreferNoSchedule" && effect !== "NoExecute") {
+    return {
+      error: `invalid taint effect "${effect}" (use NoSchedule, PreferNoSchedule, or NoExecute)`,
+    };
+  }
+  const eq = keyVal.indexOf("=");
+  const key = eq === -1 ? keyVal : keyVal.slice(0, eq);
+  const value = eq === -1 ? undefined : keyVal.slice(eq + 1);
+  if (key.length === 0) {
+    return { error: `invalid taint key in "${spec}"` };
+  }
+
+  return {
+    verb: "taint",
+    node,
+    key,
+    ...(value === undefined ? {} : { value }),
+    effect,
+    remove,
+  };
+}

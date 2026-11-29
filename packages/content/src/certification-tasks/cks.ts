@@ -1397,4 +1397,44 @@ subjects:
       },
     ],
   },
+  {
+    id: "cks-crictl-runtime-inspect",
+    title: "Runtime security: inspect containers with crictl",
+    unit: "observability",
+    instruction:
+      "List running containers with crictl ps, inspect the suspicious payment container, and read its runtime logs.",
+    scenario: scenario({}, [
+      {
+        kind: "Pod",
+        metadata: { name: "payment", labels: { app: "payment" } },
+        spec: { nodeName: "node-1", containers: [{ name: "payment", image: "nginx:1.27" }] },
+        status: {
+          phase: "Running",
+          podIP: "10.244.0.88",
+          conditions: [{ type: "Ready", status: "True" }],
+        },
+        logs: ["listening on :8443", "unexpected outbound connection blocked"],
+      },
+    ]),
+    checks: [
+      {
+        type: "command",
+        label: "Listed runtime containers",
+        verb: "crictl",
+        action: "ps",
+      },
+      {
+        type: "command",
+        label: "Inspected container metadata",
+        verb: "crictl",
+        action: "inspect",
+      },
+      {
+        type: "command",
+        label: "Read container runtime logs",
+        verb: "crictl",
+        action: "logs",
+      },
+    ],
+  },
 ];
