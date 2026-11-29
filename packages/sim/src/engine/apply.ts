@@ -180,7 +180,8 @@ export function executeApply(
         kind === "PersistentVolume" ||
         kind === "StorageClass" ||
         kind === "ClusterRole" ||
-        kind === "ClusterRoleBinding";
+        kind === "ClusterRoleBinding" ||
+        kind === "GatewayClass";
       const metadataObj = raw.metadata as Record<string, unknown>;
       if (!clusterScoped && typeof metadataObj.namespace !== "string") {
         metadataObj.namespace = command.namespace;

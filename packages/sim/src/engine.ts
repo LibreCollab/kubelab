@@ -182,7 +182,8 @@ export class SimEngine {
       kind === "PersistentVolume" ||
       kind === "StorageClass" ||
       kind === "ClusterRole" ||
-      kind === "ClusterRoleBinding";
+      kind === "ClusterRoleBinding" ||
+      kind === "GatewayClass";
     const namespace = clusterScoped
       ? ""
       : typeof meta.namespace === "string"

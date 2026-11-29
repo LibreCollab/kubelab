@@ -41,7 +41,10 @@ const RESOURCE_TYPES = [
   "deployments",
   "endpoints",
   "events",
+  "gatewayclasses",
+  "gateways",
   "horizontalpodautoscalers",
+  "httproutes",
   "ingresses",
   "jobs",
   "limitranges",
@@ -83,6 +86,14 @@ const RESOURCE_KIND_MAP: Record<string, string> = {
   ing: "Ingress",
   ingress: "Ingress",
   ingresses: "Ingress",
+  gc: "GatewayClass",
+  gatewayclass: "GatewayClass",
+  gatewayclasses: "GatewayClass",
+  gtw: "Gateway",
+  gateway: "Gateway",
+  gateways: "Gateway",
+  httproute: "HTTPRoute",
+  httproutes: "HTTPRoute",
   job: "Job",
   jobs: "Job",
   limitrange: "LimitRange",
@@ -136,7 +147,13 @@ const RESOURCE_KIND_MAP: Record<string, string> = {
   widgets: "Widget",
 };
 
-const CLUSTER_SCOPED_KINDS = new Set(["Namespace", "Node", "PersistentVolume", "StorageClass"]);
+const CLUSTER_SCOPED_KINDS = new Set([
+  "GatewayClass",
+  "Namespace",
+  "Node",
+  "PersistentVolume",
+  "StorageClass",
+]);
 
 function longestCommonPrefix(values: string[]): string {
   const first = values[0];

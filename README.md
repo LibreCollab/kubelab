@@ -100,11 +100,12 @@ simulator to kind or k3d.
 
 ## Current scaffold
 
-- 59 lessons in total: 54 teaching lessons across 12 core units plus 5 certification readiness checks. Teaching lessons run 150-250 words each:
+- 60 lessons in total: 55 teaching lessons across 12 core units plus 5 certification readiness checks. Teaching lessons run 150-250 words each:
   interactive terminal lessons through Pods, Deployments, Services, DNS, Ingress,
-  ConfigMaps, Secrets, Storage, Scheduling, Networking, RBAC, Observability, Helm,
-  Kustomize, GitOps, and operators.
-- Simulated `kubectl` across core, storage, networking, RBAC, events, and custom
+  Gateway API, ConfigMaps, Secrets, Storage, Scheduling, Networking, RBAC,
+  Observability, Helm, Kustomize, GitOps, and operators.
+- Simulated `kubectl` across core, storage, networking, Gateway API (`GatewayClass`,
+  `Gateway`, `HTTPRoute`), RBAC, events, and custom
   resources, including `apply -f/-k`, comma-separated files, directory apply,
   `get -o yaml`, `top`, HPA CPU/memory metrics with tolerance, readiness/liveness
   probes with restarts and CrashLoopBackOff, NetworkPolicy peers/ports/egress,
@@ -116,11 +117,11 @@ simulator to kind or k3d.
   install/rollback, Argo drift/sync, and operator child reconciliation
   rendering, `exec`, `logs`, `auth can-i`, and virtual-clock reconciliation.
 - Real-format certification modes: KCNA/KCSA draw 60-question, 90-minute exams
-  from 100-question domain-weighted banks with balanced answer positions and
+  from 150-question domain-weighted banks with balanced answer positions and
   per-attempt rotation;
-  CKA/CKAD/CKS use 15-task, 120-minute hands-on exams from 33–39-task pools with
-  capstone incidents, randomized selection, scoring, weak-domain review,
-  history, and spaced repetition.
+  CKA/CKAD/CKS use 15-task, 120-minute hands-on exams from 36–44-task pools with
+  broken-manifest debugging labs, capstone incidents, randomized selection,
+  scoring, weak-domain review, history, and spaced repetition.
 - Per-certification roadmaps map official domains to lessons and labs, with
   weighted readiness, weak areas, next actions, and local readiness trends.
 - Live cluster map beside the terminal: Nodes → Deployments → ReplicaSets →

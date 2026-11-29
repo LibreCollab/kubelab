@@ -1433,4 +1433,137 @@ spec:
       describe("Inspected Pod details", "pods", "metrics-web"),
     ],
   },
+  {
+    id: "ckad-gateway-httproute",
+    title: "Gateway API: expose web Service with HTTPRoute",
+    unit: "networking",
+    instruction:
+      "Apply route.yaml to attach web-route to app-gw, inspect the HTTPRoute, and curl http://web.example.com/ from client.",
+    scenario: scenario(
+      {
+        "route.yaml": `apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web-route
+spec:
+  parentRefs:
+    - name: app-gw
+  hostnames:
+    - web.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: web
+          port: 80
+`,
+      },
+      [
+        {
+          kind: "GatewayClass",
+          metadata: { name: "envoy" },
+          spec: { controllerName: "gateway.envoyproxy.io/gatewayclass-controller" },
+        },
+        {
+          kind: "Gateway",
+          metadata: { name: "app-gw" },
+          spec: {
+            gatewayClassName: "envoy",
+            listeners: [{ name: "http", protocol: "HTTP", port: 80 }],
+          },
+        },
+        pod("web", { app: "web" }, "10.244.0.191"),
+        pod("client", { app: "client" }, "10.244.0.192"),
+        service("web", { app: "web" }, "10.96.0.191"),
+      ],
+    ),
+    checks: [
+      get("Verified HTTPRoute", "httproutes", "web-route"),
+      describe("Inspected HTTPRoute", "httproutes", "web-route"),
+      { type: "command", label: "Curled HTTPRoute", verb: "exec", name: "client", command: "curl" },
+    ],
+  },
+  {
+    id: "ckad-svc-targetport-fix",
+    title: "Debug Service: fix broken selector in manifest",
+    unit: "services",
+    instruction:
+      "broken.yaml creates Service web with selector app: wrong instead of app: web. Fix broken.yaml, apply it, verify endpoints, and curl http://web from client.",
+    scenario: scenario(
+      {
+        "broken.yaml": `apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: wrong
+  ports:
+    - port: 80
+      targetPort: 80
+`,
+      },
+      [
+        pod("web", { app: "web" }, "10.244.0.193"),
+        pod("client", { app: "client" }, "10.244.0.194"),
+      ],
+    ),
+    checks: [
+      { type: "service", label: "Web Service active", name: "web", port: 80 },
+      get("Checked endpoints", "endpoints", "web"),
+      {
+        type: "command",
+        label: "Reached Service via curl",
+        verb: "exec",
+        name: "client",
+        command: "curl",
+      },
+    ],
+  },
+  {
+    id: "ckad-netpol-egress-allow",
+    title: "Debug NetworkPolicy: fix blocked ingress port",
+    unit: "networking",
+    instruction:
+      "broken.yaml allows ingress on port 9090 instead of port 80, blocking traffic to api. Fix broken.yaml (or patch allow-api), apply it, and curl http://api from client.",
+    scenario: scenario(
+      {
+        "broken.yaml": `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api
+spec:
+  podSelector:
+    matchLabels:
+      app: api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: client
+      ports:
+        - port: 9090
+`,
+      },
+      [
+        pod("api", { app: "api" }, "10.244.0.195"),
+        pod("client", { app: "client" }, "10.244.0.196"),
+        service("api", { app: "api" }, "10.96.0.195"),
+      ],
+    ),
+    checks: [
+      get("Verified NetworkPolicy", "networkpolicies", "allow-api"),
+      {
+        type: "command",
+        label: "Verified HTTP access",
+        verb: "exec",
+        name: "client",
+        command: "curl",
+      },
+    ],
+  },
 ];

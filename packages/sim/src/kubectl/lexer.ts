@@ -131,6 +131,17 @@ export function normalizeResource(resource: string): string {
     case "ing":
     case "ingress":
       return "ingresses";
+    case "gc":
+    case "gatewayclass":
+    case "gatewayclasses":
+      return "gatewayclasses";
+    case "gtw":
+    case "gateway":
+    case "gateways":
+      return "gateways";
+    case "httproute":
+    case "httproutes":
+      return "httproutes";
     case "cm":
     case "configmap":
       return "configmaps";

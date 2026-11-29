@@ -701,4 +701,99 @@ spec:
     );
     expect(engine.execute("kubectl get svc pinned").output).toMatch(/80:3\d{4}\/80/);
   });
+
+  it("supports GatewayClass, Gateway, and HTTPRoute CRUD and curl routing", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      files: {
+        "gateway.yaml": `apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: web-gw
+spec:
+  gatewayClassName: envoy
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web-route
+spec:
+  parentRefs:
+    - name: web-gw
+  hostnames:
+    - shop.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: api
+          port: 80
+`,
+      },
+      objects: [
+        {
+          kind: "Pod",
+          metadata: { name: "api-0", labels: { app: "api" } },
+          spec: { nodeName: "node-1", containers: [{ name: "api", image: "nginx" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.91",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "Pod",
+          metadata: { name: "client", labels: { app: "client" } },
+          spec: { nodeName: "node-1", containers: [{ name: "client", image: "busybox" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.92",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "Service",
+          metadata: { name: "api" },
+          spec: {
+            type: "ClusterIP",
+            selector: { app: "api" },
+            ports: [{ port: 80, targetPort: 80 }],
+            clusterIP: "10.96.0.91",
+          },
+        },
+      ],
+    });
+
+    expect(engine.execute("kubectl apply -f gateway.yaml").ok).toBe(true);
+    expect(engine.execute("kubectl get gatewayclasses").output).toContain("envoy");
+    expect(engine.execute("kubectl get gateways").output).toContain("True");
+    expect(engine.execute("kubectl get httproutes").output).toContain("shop.example.com");
+    expect(engine.execute("kubectl describe httproute web-route").output).toContain("api:80");
+
+    const okCurl = engine.execute("kubectl exec client -- curl http://shop.example.com/api/items");
+    expect(okCurl.ok).toBe(true);
+    expect(okCurl.output).toContain("200 OK");
+    expect(okCurl.output).toContain("X-Kubelab-Gateway: web-gw");
+    expect(okCurl.output).toContain("X-Kubelab-HTTPRoute: web-route");
+
+    // Deleting the parent Gateway causes 502 Bad Gateway
+    expect(engine.execute("kubectl delete gateway web-gw").ok).toBe(true);
+    const badGw = engine.execute("kubectl exec client -- curl http://shop.example.com/api/items");
+    expect(badGw.ok).toBe(false);
+    expect(badGw.output).toContain("502 Bad Gateway");
+  });
 });

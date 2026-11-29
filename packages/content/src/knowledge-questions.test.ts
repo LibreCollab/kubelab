@@ -12,17 +12,17 @@ describe("knowledge question banks", () => {
   for (const track of ["kcna", "kcsa"] as const) {
     const bank = knowledgeByTrack[track];
 
-    it(`${track} has 100 validated questions`, () => {
-      expect(bank).toHaveLength(100);
-      expect(new Set(bank.map((question) => question.id)).size).toBe(100);
-      expect(new Set(bank.map((question) => question.prompt)).size).toBe(100);
+    it(`${track} has 150 validated questions`, () => {
+      expect(bank).toHaveLength(150);
+      expect(new Set(bank.map((question) => question.id)).size).toBe(150);
+      expect(new Set(bank.map((question) => question.prompt)).size).toBe(150);
       const normalizedPrompts = bank.map((question) =>
         question.prompt
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, " ")
           .trim(),
       );
-      expect(new Set(normalizedPrompts).size).toBe(100);
+      expect(new Set(normalizedPrompts).size).toBe(150);
 
       const scenarioCount = bank.filter(
         (question) =>
@@ -30,7 +30,7 @@ describe("knowledge question banks", () => {
           question.prompt.includes("Scenario:") ||
           question.prompt.includes("kubectl "),
       ).length;
-      expect(scenarioCount).toBeGreaterThanOrEqual(10);
+      expect(scenarioCount).toBeGreaterThanOrEqual(25);
 
       for (const question of bank) {
         expect(question.options).toHaveLength(4);
@@ -48,7 +48,7 @@ describe("knowledge question banks", () => {
         expect(
           bank.filter((question) => question.domainId === domain.id),
           domain.id,
-        ).toHaveLength(domain.weight);
+        ).toHaveLength(domain.weight * 1.5);
       }
 
       const answers = [0, 1, 2, 3].map(
@@ -64,7 +64,7 @@ describe("knowledge question banks", () => {
         return;
       }
 
-      expect(exam.questionPool).toHaveLength(100);
+      expect(exam.questionPool).toHaveLength(150);
       for (const question of exam.questionPool) {
         expect(question.lessonTitle, question.id).toBe(lessonsById.get(question.lessonId)?.title);
       }

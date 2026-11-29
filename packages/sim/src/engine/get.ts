@@ -8,7 +8,10 @@ import type {
   KubeDaemonSet,
   KubeDeployment,
   KubeEvent,
+  KubeGateway,
+  KubeGatewayClass,
   KubeHorizontalPodAutoscaler,
+  KubeHTTPRoute,
   KubeIngress,
   KubeJob,
   KubeLimitRange,
@@ -104,6 +107,18 @@ export function executeGet(
 
   if (command.resource === "ingresses") {
     return getIngresses(ctx, command);
+  }
+
+  if (command.resource === "gatewayclasses") {
+    return getGatewayClasses(ctx, command);
+  }
+
+  if (command.resource === "gateways") {
+    return getGateways(ctx, command);
+  }
+
+  if (command.resource === "httproutes") {
+    return getHTTPRoutes(ctx, command);
   }
 
   if (command.resource === "configmaps") {
@@ -253,6 +268,9 @@ function prefixMultiTable(resource: string, table: string): string {
     jobs: "job.batch",
     cronjobs: "cronjob.batch",
     ingresses: "ingress.networking.k8s.io",
+    gatewayclasses: "gatewayclass.gateway.networking.k8s.io",
+    gateways: "gateway.gateway.networking.k8s.io",
+    httproutes: "httproute.gateway.networking.k8s.io",
     configmaps: "configmap",
     secrets: "secret",
     endpoints: "endpoints",
@@ -291,6 +309,9 @@ function resolveObjectsForGet(
     cronjobs: { kind: "CronJob" },
     services: { kind: "Service" },
     ingresses: { kind: "Ingress" },
+    gatewayclasses: { kind: "GatewayClass", clusterScoped: true },
+    gateways: { kind: "Gateway" },
+    httproutes: { kind: "HTTPRoute" },
     configmaps: { kind: "ConfigMap" },
     secrets: { kind: "Secret" },
     storageclasses: { kind: "StorageClass", clusterScoped: true },
@@ -1653,4 +1674,113 @@ function getIngresses(
   });
 
   return { ok: true, output: formatTable(headers, rows) };
+}
+
+function getGatewayClasses(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "get" }>,
+): CommandResult {
+  const items = command.name
+    ? [ctx.store.get<KubeGatewayClass>("GatewayClass", command.name, "")].filter(
+        (item): item is KubeGatewayClass => item !== undefined,
+      )
+    : ctx.store.list<KubeGatewayClass>("GatewayClass");
+
+  if (command.name !== undefined && items.length === 0) {
+    return notFound("gatewayclasses.gateway.networking.k8s.io", command.name);
+  }
+
+  const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
+    .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
+    .map((item) => [
+      item.metadata.name,
+      item.spec?.controllerName ?? "<none>",
+      "True",
+      `${Math.max(0, ctx.clock.tick - item.metadata.creationTick)}s`,
+    ]);
+
+  if (rows.length === 0) {
+    return { ok: true, output: "No resources found." };
+  }
+
+  return { ok: true, output: formatTable(["NAME", "CONTROLLER", "ACCEPTED", "AGE"], rows) };
+}
+
+function getGateways(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "get" }>,
+): CommandResult {
+  const items = command.name
+    ? [ctx.store.get<KubeGateway>("Gateway", command.name, command.namespace)].filter(
+        (item): item is KubeGateway => item !== undefined,
+      )
+    : ctx.store.list<KubeGateway>("Gateway", command.allNamespaces ? undefined : command.namespace);
+
+  if (command.name !== undefined && items.length === 0) {
+    return notFound("gateways.gateway.networking.k8s.io", command.name);
+  }
+
+  const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
+    .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
+    .map((item) => {
+      const classExists =
+        item.spec?.gatewayClassName !== undefined &&
+        ctx.store.get<KubeGatewayClass>("GatewayClass", item.spec.gatewayClassName, "") !==
+          undefined;
+      return [
+        command.allNamespaces
+          ? `${item.metadata.namespace}/${item.metadata.name}`
+          : item.metadata.name,
+        item.spec?.gatewayClassName ?? "<none>",
+        "10.96.10.1",
+        classExists ? "True" : "False",
+        `${Math.max(0, ctx.clock.tick - item.metadata.creationTick)}s`,
+      ];
+    });
+
+  if (rows.length === 0) {
+    return noResources(ctx, command);
+  }
+
+  return {
+    ok: true,
+    output: formatTable(["NAME", "CLASS", "ADDRESS", "PROGRAMMED", "AGE"], rows),
+  };
+}
+
+function getHTTPRoutes(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "get" }>,
+): CommandResult {
+  const items = command.name
+    ? [ctx.store.get<KubeHTTPRoute>("HTTPRoute", command.name, command.namespace)].filter(
+        (item): item is KubeHTTPRoute => item !== undefined,
+      )
+    : ctx.store.list<KubeHTTPRoute>(
+        "HTTPRoute",
+        command.allNamespaces ? undefined : command.namespace,
+      );
+
+  if (command.name !== undefined && items.length === 0) {
+    return notFound("httproutes.gateway.networking.k8s.io", command.name);
+  }
+
+  const rows = [...items]
+    .filter((item) => matchesLabels(item.metadata.labels, command.selector))
+    .sort((left, right) => left.metadata.name.localeCompare(right.metadata.name))
+    .map((item) => [
+      command.allNamespaces
+        ? `${item.metadata.namespace}/${item.metadata.name}`
+        : item.metadata.name,
+      (item.spec?.hostnames ?? []).join(",") || "*",
+      `${Math.max(0, ctx.clock.tick - item.metadata.creationTick)}s`,
+    ]);
+
+  if (rows.length === 0) {
+    return noResources(ctx, command);
+  }
+
+  return { ok: true, output: formatTable(["NAME", "HOSTNAMES", "AGE"], rows) };
 }

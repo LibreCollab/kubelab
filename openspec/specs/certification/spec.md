@@ -91,11 +91,15 @@ Certification tasks SHALL be able to define their own checks instead of inheriti
 - **THEN** grading uses that list
 
 ### Requirement: Larger rotating question bank
-Knowledge exams SHALL draw 60 questions from a 100-question pool using official domain quotas and per-attempt rotation.
+Knowledge exams SHALL draw 60 questions from a 150-question pool distributed in exact proportion to the official CNCF domain weights (`1.5 × weight`), with balanced answer positions, detailed explanations, at least 25 scenario or YAML/kubectl questions per bank, and per-attempt rotation.
 
 #### Scenario: Different attempts see different questions
 - **WHEN** a learner retakes KCNA or KCSA
 - **THEN** the selected question set can differ while domain counts remain weighted
+
+#### Scenario: Each knowledge bank contains 150 unique proportional questions
+- **WHEN** `packages/content/src/knowledge-questions.test.ts` validates the KCNA and KCSA banks
+- **THEN** each bank has 150 unique IDs and normalized prompts, exact `1.5 × domain.weight` counts per domain, balanced answer indices (max-min <= 4), and >= 25 scenario/YAML/kubectl questions
 
 ### Requirement: Lab pass gate
 Hands-on exams SHALL pass when the earned checkpoint percentage meets the track passing score.
@@ -332,3 +336,14 @@ The CKA and CKS hands-on task pools SHALL include solvable tasks covering `etcdc
 #### Scenario: Cheatsheet and Tab completion surface new CLI commands
 - **WHEN** a learner opens the kubectl cheatsheet or presses Tab in a lesson, lab, or sandbox terminal
 - **THEN** `cordon`, `uncordon`, `drain`, `taint`, `etcdctl`, `kubeadm`, and `crictl` commands are discoverable and completable
+
+### Requirement: Gateway API, expanded domain pools, and broken-manifest debugging tasks
+The CKA, CKAD, and CKS hands-on pools SHALL include Gateway API tasks, at least 7 tasks in every previously 5-task domain (`CKA Storage`, `CKAD Services & networking`, `CKS Cluster setup`, `CKS Supply chain security`), and broken-manifest debugging tasks where no pre-solved `fix.yaml` is provided.
+
+#### Scenario: Broken-manifest debugging tasks require fixing the defect
+- **WHEN** a broken-manifest debugging task starts
+- **THEN** applying the initial `broken.yaml` untouched does not satisfy the task's checks, and repairing the defect via `ManifestEditor`, `kubectl edit`, or `kubectl patch` satisfies all checks
+
+#### Scenario: Every domain meets updated task depth and passes automated solution tests
+- **WHEN** the certification task solution suite runs
+- **THEN** all CKA, CKAD, and CKS tasks start with zero passing checks and reach 100% passing checks using valid learner commands

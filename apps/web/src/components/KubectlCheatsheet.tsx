@@ -73,6 +73,11 @@ const ENTRIES: CheatEntry[] = [
     command: "kubectl exec <pod> -- curl http://<service>",
   },
   {
+    category: "Network",
+    label: "Inspect Gateways & HTTPRoutes",
+    command: "kubectl get gateways,httproutes",
+  },
+  {
     category: "RBAC",
     label: "Check ServiceAccount access",
     command: "kubectl auth can-i get pods --as=system:serviceaccount:<ns>:<sa>",

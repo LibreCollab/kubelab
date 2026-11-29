@@ -1671,4 +1671,263 @@ spec:
       get("Listed nodes", "nodes"),
     ],
   },
+  {
+    id: "cka-gateway-route",
+    title: "Gateway API: attach HTTPRoute to Gateway",
+    unit: "networking",
+    instruction:
+      "Apply route.yaml to attach api-route to web-gw, inspect the HTTPRoute, and curl http://app.example.com/api from client.",
+    scenario: scenario(
+      {
+        "route.yaml": `apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api-route
+spec:
+  parentRefs:
+    - name: web-gw
+  hostnames:
+    - app.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api
+      backendRefs:
+        - name: api
+          port: 80
+`,
+      },
+      [
+        {
+          kind: "GatewayClass",
+          metadata: { name: "envoy" },
+          spec: { controllerName: "gateway.envoyproxy.io/gatewayclass-controller" },
+        },
+        {
+          kind: "Gateway",
+          metadata: { name: "web-gw" },
+          spec: {
+            gatewayClassName: "envoy",
+            listeners: [{ name: "http", protocol: "HTTP", port: 80 }],
+          },
+        },
+        pod("api", { app: "api" }, "10.244.0.181"),
+        pod("client", { app: "client" }, "10.244.0.182"),
+        service("api", { app: "api" }, "10.96.0.181"),
+      ],
+    ),
+    checks: [
+      get("Verified Gateway", "gateways", "web-gw"),
+      get("Verified HTTPRoute", "httproutes", "api-route"),
+      {
+        type: "command",
+        label: "Routed via HTTPRoute",
+        verb: "exec",
+        name: "client",
+        command: "curl",
+      },
+    ],
+  },
+  {
+    id: "cka-gateway-path-split",
+    title: "Debug Gateway API: repair broken HTTPRoute port",
+    unit: "networking",
+    instruction:
+      "broken.yaml routes /v2 to port 8080, but Service api listens on port 80. Fix broken.yaml in the manifest editor (or patch the route), apply it, and curl http://api.example.com/v2 from client.",
+    scenario: scenario(
+      {
+        "broken.yaml": `apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api-v2
+spec:
+  parentRefs:
+    - name: edge-gw
+  hostnames:
+    - api.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v2
+      backendRefs:
+        - name: api
+          port: 8080
+`,
+      },
+      [
+        {
+          kind: "GatewayClass",
+          metadata: { name: "envoy" },
+          spec: { controllerName: "gateway.envoyproxy.io/gatewayclass-controller" },
+        },
+        {
+          kind: "Gateway",
+          metadata: { name: "edge-gw" },
+          spec: {
+            gatewayClassName: "envoy",
+            listeners: [{ name: "http", protocol: "HTTP", port: 80 }],
+          },
+        },
+        pod("api", { app: "api" }, "10.244.0.183"),
+        pod("client", { app: "client" }, "10.244.0.184"),
+        service("api", { app: "api" }, "10.96.0.183"),
+      ],
+    ),
+    checks: [
+      get("Verified HTTPRoute", "httproutes", "api-v2"),
+      {
+        type: "command",
+        label: "Routed /v2 successfully",
+        verb: "exec",
+        name: "client",
+        command: "curl",
+      },
+    ],
+  },
+  {
+    id: "cka-storage-pvc-expand",
+    title: "Storage: expandable StorageClass and PVC",
+    unit: "storage",
+    instruction:
+      "Apply the volume-expansion StorageClass and PersistentVolumeClaim, then inspect the bound claim and StorageClass.",
+    scenario: scenario({
+      "fix.yaml": `apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fast-expand
+provisioner: kubelab.io/hostpath
+allowVolumeExpansion: true
+volumeBindingMode: Immediate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: logs-pvc
+spec:
+  storageClassName: fast-expand
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+`,
+    }),
+    checks: [
+      get("Listed StorageClass", "storageclasses", "fast-expand"),
+      get("Listed PVC", "persistentvolumeclaims", "logs-pvc"),
+      describe("Inspected PVC", "persistentvolumeclaims", "logs-pvc"),
+    ],
+  },
+  {
+    id: "cka-storage-pv-selector",
+    title: "Debug Storage: fix mismatched PVC StorageClass",
+    unit: "storage",
+    instruction:
+      "broken.yaml requests storageClassName: wrong-class, but the available PV uses standard. Fix broken.yaml (or edit the PVC), apply it, and verify the claim and Pod run.",
+    scenario: scenario(
+      {
+        "broken.yaml": `apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-data
+spec:
+  storageClassName: wrong-class
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: writer
+  labels:
+    app: writer
+spec:
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: app-data
+  containers:
+    - name: writer
+      image: nginx:1.27
+`,
+      },
+      [
+        {
+          kind: "StorageClass",
+          metadata: { name: "standard" },
+          provisioner: "kubelab.io/hostpath",
+          volumeBindingMode: "Immediate",
+        },
+      ],
+    ),
+    checks: [
+      {
+        type: "pod",
+        label: "Writer Pod running",
+        name: "writer",
+        image: "nginx:1.27",
+        phase: "Running",
+      },
+      get("Verified PVC", "persistentvolumeclaims", "app-data"),
+    ],
+  },
+  {
+    id: "cka-storage-wait-first-consumer",
+    title: "Storage: WaitForFirstConsumer delayed binding",
+    unit: "storage",
+    instruction:
+      "Apply the WaitForFirstConsumer StorageClass, PVC, and consumer Pod, then verify the Pod runs and inspect the bound PVC.",
+    scenario: scenario({
+      "fix.yaml": `apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: delayed-local
+provisioner: kubelab.io/hostpath
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-claim
+spec:
+  storageClassName: delayed-local
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cache-app
+  labels:
+    app: cache-app
+spec:
+  volumes:
+    - name: cache
+      persistentVolumeClaim:
+        claimName: cache-claim
+  containers:
+    - name: cache
+      image: redis:7
+`,
+    }),
+    checks: [
+      {
+        type: "pod",
+        label: "Consumer Pod running",
+        name: "cache-app",
+        image: "redis:7",
+        phase: "Running",
+      },
+      get("Verified StorageClass", "storageclasses", "delayed-local"),
+      get("Verified PVC", "persistentvolumeclaims", "cache-claim"),
+    ],
+  },
 ];

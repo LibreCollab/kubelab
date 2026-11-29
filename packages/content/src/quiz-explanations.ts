@@ -105,4 +105,6 @@ export const quizExplanations: Record<string, string> = {
     "A digest identifies immutable image content, unlike a tag that can be moved.",
   "threat-modeling-compliance:q1":
     "Threat modeling starts by identifying assets, actors, and trust boundaries before selecting controls.",
+  "gateway-api-101:q1":
+    "Gateway API separates cluster-wide controller definitions (GatewayClass), operator-managed listeners (Gateway), and app-owned routing rules (HTTPRoute).",
 };

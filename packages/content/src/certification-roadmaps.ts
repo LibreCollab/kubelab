@@ -224,6 +224,7 @@ export const certificationDomains: CertificationDomain[] = [
       "cni-101",
       "network-policy-101",
       "tls-ingress-101",
+      "gateway-api-101",
     ],
     taskIds: [
       "cka-netpol",
@@ -348,6 +349,7 @@ export const certificationDomains: CertificationDomain[] = [
       "ingress-101",
       "network-policy-101",
       "tls-ingress-101",
+      "gateway-api-101",
       "dns-troubleshooting",
     ],
     taskIds: ["ckad-ingress", "ckad-incident-ingress", "ckad-http-route"],
@@ -459,8 +461,20 @@ const additionalDomainTasks: Record<string, string[]> = {
     "cka-capstone-scaling",
     "cka-node-drain-maintenance",
   ],
-  "cka-networking": ["cka-nodeport-service", "cka-capstone-service", "cka-capstone-tls"],
-  "cka-storage": ["cka-capstone-storage", "cka-storage-reclaim"],
+  "cka-networking": [
+    "cka-nodeport-service",
+    "cka-capstone-service",
+    "cka-capstone-tls",
+    "cka-gateway-route",
+    "cka-gateway-path-split",
+  ],
+  "cka-storage": [
+    "cka-capstone-storage",
+    "cka-storage-reclaim",
+    "cka-storage-pvc-expand",
+    "cka-storage-pv-selector",
+    "cka-storage-wait-first-consumer",
+  ],
   "cka-troubleshooting": [
     "cka-troubleshoot-crashloop",
     "cka-troubleshoot-netpol-block",
@@ -489,12 +503,20 @@ const additionalDomainTasks: Record<string, string[]> = {
     "ckad-obs-logs-container",
   ],
   "ckad-config-security": ["ckad-config-volume", "ckad-secret-volume", "ckad-incident-secret"],
-  "ckad-services": ["ckad-tls-route", "ckad-capstone-app"],
+  "ckad-services": [
+    "ckad-tls-route",
+    "ckad-capstone-app",
+    "ckad-gateway-httproute",
+    "ckad-svc-targetport-fix",
+    "ckad-netpol-egress-allow",
+  ],
   "cks-cluster-setup": [
     "cks-setup-netpol-isolate",
     "cks-setup-tls-ingress",
     "cks-setup-psa-namespace",
     "cks-setup-audit-node",
+    "cks-setup-gateway-tls",
+    "cks-setup-ingress-netpol",
   ],
   "cks-cluster-hardening": [
     "cks-secret-rbac",
@@ -511,7 +533,12 @@ const additionalDomainTasks: Record<string, string[]> = {
     "cks-capstone-platform",
   ],
   "cks-microservice": ["cks-egress-deny", "cks-capstone-netpol"],
-  "cks-supply-chain": ["cks-digest-enforce", "cks-capstone-supply"],
+  "cks-supply-chain": [
+    "cks-digest-enforce",
+    "cks-capstone-supply",
+    "cks-supply-sbom-digest",
+    "cks-supply-image-policy",
+  ],
   "cks-monitoring": ["cks-runtime-class", "cks-capstone-runtime", "cks-crictl-runtime-inspect"],
 };
 

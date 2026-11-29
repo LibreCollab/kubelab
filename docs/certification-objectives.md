@@ -30,8 +30,8 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 | --- | ---: | ---: | ---: |
 | Cluster architecture, installation and configuration | 25% | 7 | 8 |
 | Workloads and scheduling | 15% | 13 | 12 |
-| Services and networking | 20% | 7 | 8 |
-| Storage | 10% | 3 | 5 |
+| Services and networking | 20% | 8 | 10 |
+| Storage | 10% | 3 | 8 |
 | Troubleshooting | 30% | 8 | 9 |
 
 ## CKAD
@@ -42,17 +42,17 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 | Application deployment | 20% | 6 | 9 |
 | Application observability and maintenance | 15% | 5 | 7 |
 | Application environment, configuration and security | 25% | 6 | 7 |
-| Services and networking | 20% | 6 | 5 |
+| Services and networking | 20% | 7 | 8 |
 
 ## CKS
 
 | Domain | Weight | Lessons | Tasks |
 | --- | ---: | ---: | ---: |
-| Cluster setup | 10% | 5 | 5 |
+| Cluster setup | 10% | 5 | 7 |
 | Cluster hardening | 15% | 4 | 10 |
 | System hardening | 15% | 5 | 11 |
 | Minimize microservice vulnerabilities | 20% | 3 | 6 |
-| Supply chain security | 20% | 5 | 5 |
+| Supply chain security | 20% | 5 | 7 |
 | Monitoring, logging and runtime security | 20% | 4 | 7 |
 
 ## Known gaps
@@ -70,8 +70,8 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 - Domain weights must sum to 100 per track.
 - Lesson and task references must resolve to known content.
 - Hands-on exam pools must contain only tasks from that certification.
-- Knowledge banks must have 100 questions and balanced answer positions.
+- Knowledge banks must have 150 questions and balanced answer positions.
 - Teaching lessons must stay between 150 and 250 words.
 - A domain with no exam evidence is shown as weak in the readiness dashboard.
 
-The curriculum currently has 59 lessons, including 54 teaching lessons and 5 certification readiness checks.
+The curriculum currently has 60 lessons, including 55 teaching lessons and 5 certification readiness checks.

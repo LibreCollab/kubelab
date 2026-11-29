@@ -1439,4 +1439,175 @@ subjects:
       },
     ],
   },
+  {
+    id: "cks-setup-gateway-tls",
+    title: "Cluster setup: configure TLS Gateway and HTTPRoute",
+    unit: "security",
+    instruction:
+      "Apply the TLS Gateway referencing secret gateway-tls and its HTTPRoute, then inspect both resources.",
+    scenario: scenario(
+      {
+        "fix.yaml": `apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: secure-gw
+spec:
+  gatewayClassName: envoy
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: secure.example.com
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: gateway-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: secure-route
+spec:
+  parentRefs:
+    - name: secure-gw
+  hostnames:
+    - secure.example.com
+  rules:
+    - backendRefs:
+        - name: web
+          port: 80
+`,
+      },
+      [
+        {
+          kind: "GatewayClass",
+          metadata: { name: "envoy" },
+          spec: { controllerName: "gateway.envoyproxy.io/gatewayclass-controller" },
+        },
+        {
+          kind: "Secret",
+          metadata: { name: "gateway-tls" },
+          type: "kubernetes.io/tls",
+          data: { "tls.crt": "Y2VydA==", "tls.key": "a2V5" },
+        },
+        pod("web", { app: "web" }, "10.244.0.201"),
+        service("web", { app: "web" }, "10.96.0.201"),
+      ],
+    ),
+    checks: [
+      get("Verified TLS Gateway", "gateways", "secure-gw"),
+      describe("Inspected TLS listeners", "gateways", "secure-gw"),
+      get("Verified HTTPRoute", "httproutes", "secure-route"),
+    ],
+  },
+  {
+    id: "cks-setup-ingress-netpol",
+    title: "Debug Cluster setup: harden Pod for restricted PSA",
+    unit: "security",
+    instruction:
+      "broken.yaml fails Pod Security Admission in namespace restricted because allowPrivilegeEscalation: false is missing. Fix broken.yaml, apply it, and verify the Pod runs.",
+    scenario: scenario(
+      {
+        "broken.yaml": `apiVersion: v1
+kind: Pod
+metadata:
+  name: gateway-app
+  namespace: restricted
+spec:
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: nginx:1.27
+      securityContext:
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+`,
+      },
+      [
+        {
+          kind: "Namespace",
+          metadata: {
+            name: "restricted",
+            labels: { "pod-security.kubernetes.io/enforce": "restricted" },
+          },
+          status: { phase: "Active" },
+        },
+      ],
+    ),
+    checks: [
+      {
+        type: "pod",
+        label: "Hardened Pod running in restricted namespace",
+        namespace: "restricted",
+        name: "gateway-app",
+        image: "nginx:1.27",
+        phase: "Running",
+      },
+      describe("Inspected hardened Pod", "pods", "gateway-app", "restricted"),
+    ],
+  },
+  {
+    id: "cks-supply-sbom-digest",
+    title: "Supply chain: pin workload image by SHA256 digest",
+    unit: "security",
+    instruction:
+      "Apply the Pod manifest pinned to an immutable SHA256 digest, verify it runs, and describe the Pod image.",
+    scenario: scenario({
+      "fix.yaml": `apiVersion: v1
+kind: Pod
+metadata:
+  name: verified-api
+  labels:
+    app: verified-api
+spec:
+  containers:
+    - name: api
+      image: nginx@sha256:6db391d1c0cfb30588ba0bf72ea999404f2764febf0f1f196acd5867ac7efa7e
+`,
+    }),
+    checks: [
+      {
+        type: "pod",
+        label: "Digest-pinned Pod running",
+        name: "verified-api",
+        image: "nginx@sha256:6db391d1c0cfb30588ba0bf72ea999404f2764febf0f1f196acd5867ac7efa7e",
+        phase: "Running",
+      },
+      describe("Verified digest in Pod spec", "pods", "verified-api"),
+    ],
+  },
+  {
+    id: "cks-supply-image-policy",
+    title: "Debug Supply chain: replace mutable latest tag",
+    unit: "security",
+    instruction:
+      "broken.yaml uses the mutable nginx:latest tag. Replace it with pinned nginx:1.27 in broken.yaml, apply it, and verify the Pod runs.",
+    scenario: scenario({
+      "broken.yaml": `apiVersion: v1
+kind: Pod
+metadata:
+  name: checkout
+  labels:
+    app: checkout
+spec:
+  containers:
+    - name: checkout
+      image: nginx:latest
+`,
+    }),
+    checks: [
+      {
+        type: "pod",
+        label: "Pod pinned to nginx:1.27",
+        name: "checkout",
+        image: "nginx:1.27",
+        phase: "Running",
+      },
+      get("Verified Pod status", "pods", "checkout"),
+    ],
+  },
 ];

@@ -2,6 +2,7 @@ import { certificationDomains, certificationExams, getCertificationExam } from "
 import {
   type KubeConfigMap,
   type KubeDeployment,
+  type KubeHTTPRoute,
   type KubeIngress,
   type KubeNode,
   type KubeSecret,
@@ -31,9 +32,29 @@ function execTarget(engine: SimEngine, namespace: string, command: string): stri
     const scheme = secure ? "https" : "http";
     return `curl -H "Host: ${rule.host}" ${scheme}://${rule.host}/`;
   }
+  const httpRoute = engine.store.list<KubeHTTPRoute>("HTTPRoute", namespace)[0];
+  if (httpRoute !== undefined) {
+    const host = httpRoute.spec.hostnames?.[0] ?? "app.example.com";
+    const path = httpRoute.spec.rules[0]?.matches?.[0]?.path?.value ?? "/";
+    return `curl http://${host}${path}`;
+  }
   const service = engine.store.list<KubeService>("Service", namespace)[0];
   return `curl ${`http://${service?.metadata.name ?? "web"}`}`;
 }
+
+const BROKEN_MANIFEST_REPAIRS: Record<string, (content: string) => string> = {
+  "cka-gateway-path-split": (content) => content.replace("port: 8080", "port: 80"),
+  "cka-storage-pv-selector": (content) =>
+    content.replace("storageClassName: wrong-class", "storageClassName: standard"),
+  "ckad-svc-targetport-fix": (content) => content.replace("app: wrong", "app: web"),
+  "ckad-netpol-egress-allow": (content) => content.replace("port: 9090", "port: 80"),
+  "cks-setup-ingress-netpol": (content) =>
+    content.replace(
+      "readOnlyRootFilesystem: true",
+      "allowPrivilegeEscalation: false\n        readOnlyRootFilesystem: true",
+    ),
+  "cks-supply-image-policy": (content) => content.replace("nginx:latest", "nginx:1.27"),
+};
 
 function solutionCommand(
   check: Extract<CheckContext["commands"][number], { verb: string }>,
@@ -189,8 +210,46 @@ describe("certification task solutions", () => {
           task.id,
         ).toEqual([]);
 
-        for (const file of Object.keys(task.scenario.files)) {
-          expect(engine.execute(`kubectl apply -f ${file}`).ok, file).toBe(true);
+        const repair = BROKEN_MANIFEST_REPAIRS[task.id];
+        if (repair !== undefined) {
+          const broken = engine.readFile("broken.yaml") ?? "";
+          expect(broken.length, `${task.id}: broken.yaml`).toBeGreaterThan(0);
+          const untouched = new SimEngine({ intervalMs: 1_000 });
+          untouched.seed({
+            nodes: task.scenario.nodes.map((node) => ({
+              name: node.name,
+              ...(node.cpu === undefined ? {} : { cpu: node.cpu }),
+              ...(node.memory === undefined ? {} : { memory: node.memory }),
+              ...(node.labels === undefined ? {} : { labels: node.labels }),
+              ...(node.taints === undefined
+                ? {}
+                : {
+                    taints: node.taints.map((taint) => ({
+                      key: taint.key,
+                      effect: taint.effect,
+                      ...(taint.value === undefined ? {} : { value: taint.value }),
+                    })),
+                  }),
+              ...(node.unschedulable === undefined ? {} : { unschedulable: node.unschedulable }),
+            })),
+            objects: task.scenario.objects,
+            files: task.scenario.files,
+          });
+          untouched.execute("kubectl apply -f broken.yaml");
+          settle(untouched);
+          expect(
+            evaluateChecks(task.checks, context(untouched)).some((result) => !result.pass),
+            `${task.id}: untouched broken.yaml should not pass all checks`,
+          ).toBe(true);
+
+          engine.writeFile("broken.yaml", repair(broken));
+          expect(engine.execute("kubectl apply -f broken.yaml").ok, "broken.yaml repaired").toBe(
+            true,
+          );
+        } else {
+          for (const file of Object.keys(task.scenario.files)) {
+            expect(engine.execute(`kubectl apply -f ${file}`).ok, file).toBe(true);
+          }
         }
         settle(engine);
 

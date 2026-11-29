@@ -2,6 +2,8 @@ import type { ParsedCommand } from "../kubectl";
 import type {
   CommandResult,
   KubeDeployment,
+  KubeGateway,
+  KubeHTTPRoute,
   KubeIngress,
   KubeNode,
   KubeObject,
@@ -43,6 +45,7 @@ export function executeDescribe(
     replicasets: "ReplicaSet",
     configmaps: "ConfigMap",
     secrets: "Secret",
+    gatewayclasses: "GatewayClass",
   };
   const genericKind = genericKinds[command.resource];
   if (genericKind !== undefined) {
@@ -59,6 +62,14 @@ export function executeDescribe(
 
   if (command.resource === "ingresses") {
     return describeIngress(ctx, command);
+  }
+
+  if (command.resource === "gateways") {
+    return describeGateway(ctx, command);
+  }
+
+  if (command.resource === "httproutes") {
+    return describeHTTPRoute(ctx, command);
   }
 
   if (command.resource !== "pods") {
@@ -319,6 +330,62 @@ function describeIngress(
         (rule) =>
           `  Host: ${rule.host}\n  Path: ${rule.path}\n  Backend: ${rule.serviceName}:${rule.servicePort}`,
       ),
+    ].join("\n"),
+  };
+}
+
+function describeGateway(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "describe" }>,
+): CommandResult {
+  const gateway = ctx.store.get<KubeGateway>("Gateway", command.name, command.namespace);
+  if (gateway === undefined) {
+    return notFound("gateways.gateway.networking.k8s.io", command.name);
+  }
+  return {
+    ok: true,
+    output: [
+      `Name:             ${gateway.metadata.name}`,
+      `Namespace:        ${gateway.metadata.namespace}`,
+      `Labels:           ${formatLabels(gateway.metadata.labels)}`,
+      `Gateway Class:    ${gateway.spec?.gatewayClassName ?? "<none>"}`,
+      "Listeners:",
+      ...(gateway.spec?.listeners ?? []).map(
+        (listener) =>
+          `  ${listener.name}: ${listener.protocol}:${listener.port}${
+            listener.hostname ? ` (${listener.hostname})` : ""
+          }${
+            listener.tls?.certificateRefs?.length
+              ? ` tls=${listener.tls.certificateRefs.map((ref) => ref.name).join(",")}`
+              : ""
+          }`,
+      ),
+    ].join("\n"),
+  };
+}
+
+function describeHTTPRoute(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "describe" }>,
+): CommandResult {
+  const route = ctx.store.get<KubeHTTPRoute>("HTTPRoute", command.name, command.namespace);
+  if (route === undefined) {
+    return notFound("httproutes.gateway.networking.k8s.io", command.name);
+  }
+  return {
+    ok: true,
+    output: [
+      `Name:             ${route.metadata.name}`,
+      `Namespace:        ${route.metadata.namespace}`,
+      `Labels:           ${formatLabels(route.metadata.labels)}`,
+      `Hostnames:        ${(route.spec?.hostnames ?? []).join(", ") || "*"}`,
+      `Parent Refs:      ${(route.spec?.parentRefs ?? []).map((ref) => `${ref.namespace ? `${ref.namespace}/` : ""}${ref.name}`).join(", ") || "<none>"}`,
+      "Rules:",
+      ...(route.spec?.rules ?? []).map((rule) => {
+        const paths = (rule.matches ?? []).map((m) => m.path?.value ?? "/").join(", ") || "/";
+        const backends = (rule.backendRefs ?? []).map((b) => `${b.name}:${b.port}`).join(", ");
+        return `  Path: ${paths} -> Backend: ${backends || "<none>"}`;
+      }),
     ].join("\n"),
   };
 }

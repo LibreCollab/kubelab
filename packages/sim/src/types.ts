@@ -526,6 +526,55 @@ export interface KubeIngress extends KubeObject {
   };
 }
 
+export interface KubeGatewayClass extends KubeObject {
+  kind: "GatewayClass";
+  spec: {
+    controllerName: string;
+  };
+}
+
+export interface GatewayListener {
+  name: string;
+  protocol: string;
+  port: number;
+  hostname?: string;
+  tls?: {
+    mode?: string;
+    certificateRefs?: Array<{ name: string; kind?: string }>;
+  };
+}
+
+export interface KubeGateway extends KubeObject {
+  kind: "Gateway";
+  spec: {
+    gatewayClassName: string;
+    listeners: GatewayListener[];
+  };
+}
+
+export interface HTTPRouteRule {
+  matches?: Array<{
+    path?: {
+      type?: string;
+      value: string;
+    };
+  }>;
+  backendRefs: Array<{
+    name: string;
+    port: number;
+    weight?: number;
+  }>;
+}
+
+export interface KubeHTTPRoute extends KubeObject {
+  kind: "HTTPRoute";
+  spec: {
+    parentRefs: Array<{ name: string; namespace?: string }>;
+    hostnames?: string[];
+    rules: HTTPRouteRule[];
+  };
+}
+
 export type ServiceType = "ClusterIP" | "NodePort" | "LoadBalancer";
 
 export interface KubeService extends KubeObject {

@@ -7,6 +7,9 @@ import type {
   KubeConfigMap,
   KubeCronJob,
   KubeDeployment,
+  KubeGateway,
+  KubeGatewayClass,
+  KubeHTTPRoute,
   KubeIngress,
   KubeJob,
   KubeNode,
@@ -564,12 +567,9 @@ export function executeExec(
       )
       .sort((left, right) => right.rule.path.length - left.rule.path.length)[0];
 
-    if (secure) {
-      const tlsHosts = route?.ingress.spec.tls?.flatMap((tls) => tls.hosts) ?? [];
-      if (
-        route === undefined ||
-        !tlsHosts.some((entry) => entry.toLowerCase() === host.toLowerCase())
-      ) {
+    if (secure && route !== undefined) {
+      const tlsHosts = route.ingress.spec.tls?.flatMap((tls) => tls.hosts) ?? [];
+      if (!tlsHosts.some((entry) => entry.toLowerCase() === host.toLowerCase())) {
         return {
           ok: false,
           output: `curl: (35) SSL connect error\nno TLS certificate matches ${host}`,
@@ -620,9 +620,105 @@ export function executeExec(
         };
       }
 
+      const gwRoute = ctx.store
+        .list<KubeHTTPRoute>("HTTPRoute")
+        .flatMap((httpRoute) => {
+          const hostnames = httpRoute.spec?.hostnames ?? [];
+          const hostMatches =
+            hostnames.length === 0 ||
+            hostnames.some((candidate) => candidate === host || candidate === "*");
+          if (!hostMatches) {
+            return [];
+          }
+          return (httpRoute.spec?.rules ?? []).flatMap((rule) => {
+            const matchPaths =
+              rule.matches && rule.matches.length > 0
+                ? rule.matches.map((match) => match.path?.value ?? "/")
+                : ["/"];
+            return matchPaths
+              .filter((rulePath) => matchesIngressPath(rulePath, path))
+              .map((rulePath) => ({ httpRoute, rule, rulePath }));
+          });
+        })
+        .sort((left, right) => right.rulePath.length - left.rulePath.length)[0];
+
+      if (gwRoute !== undefined) {
+        const parentRef = gwRoute.httpRoute.spec?.parentRefs?.[0];
+        const parentNs = parentRef?.namespace ?? gwRoute.httpRoute.metadata.namespace;
+        const gateway =
+          parentRef === undefined
+            ? undefined
+            : ctx.store.get<KubeGateway>("Gateway", parentRef.name, parentNs);
+        if (gateway === undefined) {
+          return {
+            ok: false,
+            output: `HTTP/1.1 502 Bad Gateway\nContent-Type: text/plain\n\nGateway "${parentRef?.name ?? "<none>"}" not found for HTTPRoute ${gwRoute.httpRoute.metadata.name}`,
+          };
+        }
+        if (secure) {
+          const hasTls = (gateway.spec?.listeners ?? []).some(
+            (listener) =>
+              listener.protocol.toUpperCase() === "HTTPS" &&
+              (listener.tls?.certificateRefs?.length ?? 0) > 0,
+          );
+          if (!hasTls) {
+            return {
+              ok: false,
+              output: `curl: (35) SSL connect error\nno TLS certificate matches ${host}`,
+            };
+          }
+        }
+        const backendRef = gwRoute.rule.backendRefs?.[0];
+        const gwService =
+          backendRef === undefined
+            ? undefined
+            : ctx.store.get<KubeService>(
+                "Service",
+                backendRef.name,
+                gwRoute.httpRoute.metadata.namespace,
+              );
+        const gwBackend = gwService === undefined ? undefined : servicePods(ctx, gwService)[0];
+        if (
+          backendRef === undefined ||
+          gwService === undefined ||
+          !(gwService.spec.ports ?? []).some((port) => port.port === backendRef.port) ||
+          gwBackend === undefined
+        ) {
+          return {
+            ok: false,
+            output: `HTTP/1.1 503 Service Unavailable\nContent-Type: text/plain\n\nno ready endpoints for ${backendRef?.name ?? "<none>"}`,
+          };
+        }
+        if (!ingressAllowed(ctx, gwBackend, pod, backendRef.port)) {
+          return {
+            ok: true,
+            output: `HTTP/1.1 403 Forbidden\nContent-Type: text/plain\n\nNetworkPolicy denied access to ${gwService.metadata.name}`,
+          };
+        }
+        return {
+          ok: true,
+          output: [
+            "HTTP/1.1 200 OK",
+            "Content-Type: text/plain",
+            `X-Kubelab-Gateway: ${gateway.metadata.name}`,
+            `X-Kubelab-HTTPRoute: ${gwRoute.httpRoute.metadata.name}`,
+            `X-Kubelab-Backend: ${gwService.metadata.name}`,
+            "",
+            `${gateway.metadata.name}/${gwRoute.httpRoute.metadata.name} -> ${gwService.metadata.name} -> ${gwBackend.metadata.name} (${gwBackend.status.podIP ?? "<none>"})`,
+          ].join("\n"),
+        };
+      }
+
+      if (secure) {
+        return {
+          ok: false,
+          output: `curl: (35) SSL connect error\nno TLS certificate matches ${host}`,
+        };
+      }
+
       return {
         ok: false,
-        output: `HTTP/1.1 404 Not Found\nContent-Type: text/plain\n\nno Ingress rule for ${host}${path}`,
+        output: `HTTP/1.1 404 Not Found\nContent-Type: text/plain\n\nno Ingress or HTTPRoute rule for ${host}${path}`,
       };
     }
 
@@ -1086,6 +1182,33 @@ export function executeDelete(
     return { ok: true, output: `ingress.networking.k8s.io "${command.name}" deleted` };
   }
 
+  if (command.resource === "gatewayclasses") {
+    const gc = ctx.store.get<KubeGatewayClass>("GatewayClass", command.name, "");
+    if (gc === undefined) {
+      return notFound("gatewayclasses.gateway.networking.k8s.io", command.name);
+    }
+    ctx.store.delete("GatewayClass", gc.metadata.name, "");
+    return { ok: true, output: `gatewayclass.gateway.networking.k8s.io "${command.name}" deleted` };
+  }
+
+  if (command.resource === "gateways") {
+    const gw = ctx.store.get<KubeGateway>("Gateway", command.name, command.namespace);
+    if (gw === undefined) {
+      return notFound("gateways.gateway.networking.k8s.io", command.name);
+    }
+    ctx.store.delete("Gateway", gw.metadata.name, gw.metadata.namespace);
+    return { ok: true, output: `gateway.gateway.networking.k8s.io "${command.name}" deleted` };
+  }
+
+  if (command.resource === "httproutes") {
+    const hr = ctx.store.get<KubeHTTPRoute>("HTTPRoute", command.name, command.namespace);
+    if (hr === undefined) {
+      return notFound("httproutes.gateway.networking.k8s.io", command.name);
+    }
+    ctx.store.delete("HTTPRoute", hr.metadata.name, hr.metadata.namespace);
+    return { ok: true, output: `httproute.gateway.networking.k8s.io "${command.name}" deleted` };
+  }
+
   if (command.resource === "configmaps") {
     const configMap = ctx.store.get<KubeConfigMap>("ConfigMap", command.name, command.namespace);
     if (configMap === undefined) {
@@ -1217,6 +1340,9 @@ const RESOURCE_KIND_MAP: Record<string, { kind: string; clusterScoped?: boolean 
   cronjobs: { kind: "CronJob" },
   services: { kind: "Service" },
   ingresses: { kind: "Ingress" },
+  gatewayclasses: { kind: "GatewayClass", clusterScoped: true },
+  gateways: { kind: "Gateway" },
+  httproutes: { kind: "HTTPRoute" },
   configmaps: { kind: "ConfigMap" },
   secrets: { kind: "Secret" },
   networkpolicies: { kind: "NetworkPolicy" },
