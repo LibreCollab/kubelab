@@ -546,4 +546,95 @@ spec:
 
     expect(engine.execute("kubectl exec client -- curl http://web").output).toContain("403");
   });
+
+  it("unwraps standard matchLabels selectors on NetworkPolicy/PDB and defaults Service targetPort to port", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      files: {
+        "db-svc.yaml": `apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+    - port: 5432
+`,
+        "allow-db.yaml": `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-db
+spec:
+  podSelector:
+    matchLabels:
+      app: db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: client
+`,
+        "pdb.yaml": `apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: db-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: db
+`,
+      },
+      objects: [
+        {
+          kind: "Pod",
+          metadata: { name: "db-0", labels: { app: "db" } },
+          spec: { nodeName: "node-1", containers: [{ name: "db", image: "postgres" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.80",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "Pod",
+          metadata: { name: "client", labels: { app: "client" } },
+          spec: { nodeName: "node-1", containers: [{ name: "client", image: "busybox" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.81",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "NetworkPolicy",
+          metadata: { name: "deny-db" },
+          spec: { podSelector: { matchLabels: { app: "db" } }, policyTypes: ["Ingress"] },
+        },
+      ],
+    });
+
+    expect(engine.execute("kubectl apply -f db-svc.yaml").ok).toBe(true);
+    expect(engine.execute("kubectl get svc db").output).toContain("5432/5432");
+    expect(engine.execute("kubectl get endpoints db").output).toContain("10.244.0.80:5432");
+
+    // Seeded NetworkPolicy with matchLabels denies traffic and formats cleanly
+    expect(engine.execute("kubectl get netpol deny-db").output).toContain("app=db");
+    expect(engine.execute("kubectl exec client -- curl http://db:5432").output).toContain("403");
+
+    // Applied NetworkPolicy with matchLabels allows traffic
+    expect(engine.execute("kubectl apply -f allow-db.yaml").ok).toBe(true);
+    expect(engine.execute("kubectl exec client -- curl http://db:5432").output).toContain("200");
+
+    // Applied PDB with matchLabels counts healthy pods
+    expect(engine.execute("kubectl apply -f pdb.yaml").ok).toBe(true);
+    engine.step();
+    expect(engine.execute("kubectl get pdb db-pdb").output).toContain("db-pdb");
+    expect(engine.execute("kubectl drain node-1 --ignore-daemonsets").ok).toBe(false);
+  });
 });

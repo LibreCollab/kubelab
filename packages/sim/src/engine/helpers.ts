@@ -296,6 +296,50 @@ export function normalizeEnvFrom(containers: unknown): void {
   }
 }
 
+function unwrapLabelSelector(selector: unknown): Record<string, string> {
+  if (typeof selector !== "object" || selector === null || Array.isArray(selector)) {
+    return {};
+  }
+  const record = selector as Record<string, unknown>;
+  if ("matchLabels" in record) {
+    const inner = record.matchLabels;
+    return typeof inner === "object" && inner !== null && !Array.isArray(inner)
+      ? (inner as Record<string, string>)
+      : {};
+  }
+  return record as Record<string, string>;
+}
+
+function normalizePodSpecSelectors(spec: Record<string, unknown> | undefined): void {
+  if (spec === undefined) {
+    return;
+  }
+  const affinity = spec.affinity as Record<string, unknown> | undefined;
+  if (typeof affinity === "object" && affinity !== null) {
+    for (const key of ["podAffinity", "podAntiAffinity"] as const) {
+      const section = affinity[key] as Record<string, unknown> | undefined;
+      const terms = section?.requiredDuringSchedulingIgnoredDuringExecution;
+      if (Array.isArray(terms)) {
+        for (const term of terms) {
+          if (typeof term === "object" && term !== null && "labelSelector" in term) {
+            const entry = term as Record<string, unknown>;
+            entry.labelSelector = unwrapLabelSelector(entry.labelSelector);
+          }
+        }
+      }
+    }
+  }
+  const spread = spec.topologySpreadConstraints;
+  if (Array.isArray(spread)) {
+    for (const constraint of spread) {
+      if (typeof constraint === "object" && constraint !== null && "labelSelector" in constraint) {
+        const entry = constraint as Record<string, unknown>;
+        entry.labelSelector = unwrapLabelSelector(entry.labelSelector);
+      }
+    }
+  }
+}
+
 export function normalizePodTemplate(template: Record<string, unknown>): void {
   const existingLabels =
     typeof template.labels === "object" &&
@@ -334,6 +378,7 @@ export function normalizePodTemplate(template: Record<string, unknown>): void {
   }
 
   normalizeEnvFrom(template.containers);
+  normalizePodSpecSelectors(template);
 }
 
 export function normalizeManifest(manifest: Record<string, unknown>): void {
@@ -341,6 +386,61 @@ export function normalizeManifest(manifest: Record<string, unknown>): void {
   const spec = manifest.spec as Record<string, unknown> | undefined;
   if (kind === "Pod") {
     normalizeEnvFrom(spec?.containers);
+    normalizePodSpecSelectors(spec);
+    return;
+  }
+  if (kind === "Service") {
+    const ports = spec?.ports;
+    if (Array.isArray(ports)) {
+      for (const port of ports) {
+        if (typeof port === "object" && port !== null) {
+          const entry = port as Record<string, unknown>;
+          if (entry.targetPort === undefined && typeof entry.port === "number") {
+            entry.targetPort = entry.port;
+          }
+        }
+      }
+    }
+    return;
+  }
+  if (kind === "NetworkPolicy" && spec !== undefined) {
+    if ("podSelector" in spec) {
+      spec.podSelector = unwrapLabelSelector(spec.podSelector);
+    }
+    const normalizePeers = (rules: unknown, peerKey: "from" | "to") => {
+      if (!Array.isArray(rules)) {
+        return;
+      }
+      for (const rule of rules) {
+        if (typeof rule !== "object" || rule === null) {
+          continue;
+        }
+        const peers = (rule as Record<string, unknown>)[peerKey];
+        if (!Array.isArray(peers)) {
+          continue;
+        }
+        for (const peer of peers) {
+          if (typeof peer !== "object" || peer === null) {
+            continue;
+          }
+          const entry = peer as Record<string, unknown>;
+          if ("podSelector" in entry && entry.podSelector !== undefined) {
+            entry.podSelector = unwrapLabelSelector(entry.podSelector);
+          }
+          if ("namespaceSelector" in entry && entry.namespaceSelector !== undefined) {
+            entry.namespaceSelector = unwrapLabelSelector(entry.namespaceSelector);
+          }
+        }
+      }
+    };
+    normalizePeers(spec.ingress, "from");
+    normalizePeers(spec.egress, "to");
+    return;
+  }
+  if (kind === "PodDisruptionBudget" && spec !== undefined) {
+    if ("selector" in spec) {
+      spec.selector = unwrapLabelSelector(spec.selector);
+    }
     return;
   }
   if (

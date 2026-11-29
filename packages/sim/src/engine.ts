@@ -26,7 +26,7 @@ import {
 import type { EngineContext } from "./engine/context";
 import { executeDescribe } from "./engine/describe";
 import { executeGet, executeTop } from "./engine/get";
-import { HELP } from "./engine/helpers";
+import { HELP, normalizeManifest } from "./engine/helpers";
 import { reconcilePodHealth } from "./engine/reconcile-health";
 import {
   applyLimitRangeDefaults,
@@ -236,6 +236,8 @@ export class SimEngine {
     } else if (kind === "Namespace") {
       manifest.status ??= { phase: "Active" };
     }
+
+    normalizeManifest(manifest);
 
     const object = {
       apiVersion: "v1",
