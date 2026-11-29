@@ -102,3 +102,59 @@ test("progress backup exports, restores valid JSON, and rejects invalid JSON", a
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^kubelab-progress-.*\.json$/);
 });
+
+test("kubectl edit opens ManifestEditor with diff, cheatsheet filters, and ClusterMap inspects resources", async ({
+  page,
+}) => {
+  const errors = trackPageErrors(page);
+  await page.goto("/sandbox");
+  await page.getByTestId("sandbox-preset-broken-dns").click();
+
+  // Run kubectl edit service/api in terminal -> auto-opens service-api.yaml in ManifestEditor
+  await page.locator(".xterm-screen").click();
+  await page.keyboard.type("kubectl edit service/api");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("manifest-status")).toContainText("Loaded service-api.yaml");
+
+  // Edit textarea and check Diff preview
+  const textarea = page.getByTestId("manifest-textarea");
+  const original = await textarea.inputValue();
+  await textarea.fill(`${original}\n# edited`);
+  await page.getByTestId("manifest-diff-toggle").click();
+  await expect(page.getByTestId("manifest-diff")).toContainText("# edited");
+  await page.getByTestId("manifest-diff-toggle").click();
+
+  // Open cheatsheet and filter
+  await page.getByTestId("kubectl-cheatsheet-toggle").click();
+  await page.getByTestId("kubectl-cheatsheet-filter").fill("rollout");
+  await expect(page.getByTestId("kubectl-cheatsheet")).toContainText("kubectl rollout undo");
+
+  // Open ClusterMap and click a Pod to inspect Describe + Logs
+  await openClusterMap(page);
+  await page.locator('[data-testid^="cluster-pod-"]').first().click();
+  await expect(page.getByTestId("cluster-inspector")).toContainText("kubectl describe pod");
+  await page.getByTestId("cluster-inspector").getByRole("button", { name: "Logs" }).click();
+  await expect(page.getByTestId("cluster-inspector")).toContainText("kubectl logs");
+  await page.keyboard.press("Escape");
+
+  expect(errors).toEqual([]);
+});
+
+test("theme toggle switches to light theme, persists across reload, and passes axe", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const toggle = page.getByTestId("theme-toggle");
+  await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+
+  const axe = await new AxeBuilder({ page }).analyze();
+  const serious = axe.violations.filter(
+    (violation) => violation.impact === "serious" || violation.impact === "critical",
+  );
+  expect(serious).toEqual([]);
+});

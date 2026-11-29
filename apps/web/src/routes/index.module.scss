@@ -190,7 +190,7 @@
 .previewCode {
   margin: 0;
   padding: 1.1rem;
-  background: #10131b;
+  background: var(--color-bg);
   color: var(--color-text);
   font-size: 0.8rem;
   line-height: 1.8;
@@ -424,7 +424,8 @@
 }
 
 .unitLocked {
-  opacity: 0.72;
+  border-color: var(--color-border);
+  background: var(--color-surface);
 }
 
 .unitLocked:hover {
@@ -584,7 +585,7 @@
 .trackCard .unitNumber {
   background: var(--color-info);
   border-color: var(--color-info);
-  color: #0b1820;
+  color: var(--color-accent-ink);
 }
 
 .trackCard .unitLabel,

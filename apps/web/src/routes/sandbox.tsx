@@ -13,6 +13,7 @@ import { Button, cx } from "@kubelab/ui";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { ClusterMap } from "../components/ClusterMap";
+import { KubectlCheatsheet } from "../components/KubectlCheatsheet";
 import { ManifestEditor } from "../components/ManifestEditor";
 import { Terminal } from "../components/Terminal";
 import { sandboxPresets } from "../lib/sandbox-presets";
@@ -34,6 +35,9 @@ export function SandboxPage() {
   const [sessionId, setSessionId] = useState(0);
   const [running, setRunning] = useState(false);
   const [clusterOpen, setClusterOpen] = useState(false);
+  const [requestedFile, setRequestedFile] = useState<{ filename: string; seq: number } | null>(
+    null,
+  );
   const [, forceUpdate] = useReducer((value: number) => value + 1, 0);
   const engineRef = useRef<SimEngine | null>(null);
   if (engineRef.current === null) {
@@ -87,6 +91,10 @@ export function SandboxPage() {
       return "";
     }
     const result = current.execute(input);
+    if (result.editTarget !== undefined) {
+      const filename = result.editTarget.filename;
+      setRequestedFile((prev) => ({ filename, seq: (prev?.seq ?? 0) + 1 }));
+    }
     forceUpdate();
     return result.output;
   }, []);
@@ -143,6 +151,7 @@ export function SandboxPage() {
               </span>
             </div>
             <ClusterMap
+              engine={engine}
               nodes={engine.store.list<KubeNode>("Node")}
               deployments={engine.store.list<KubeDeployment>("Deployment")}
               replicaSets={engine.store.list<KubeReplicaSet>("ReplicaSet")}
@@ -181,8 +190,10 @@ export function SandboxPage() {
             key={`manifest-${presetId}-${sessionId}`}
             engine={engine}
             onApply={execute}
+            requestedFile={requestedFile}
             defaultOpen
           />
+          <KubectlCheatsheet />
         </div>
       </section>
     </div>

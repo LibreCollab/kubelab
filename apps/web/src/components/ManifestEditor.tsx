@@ -1,7 +1,8 @@
 import type { SimEngine } from "@kubelab/sim";
 import { Button, cx } from "@kubelab/ui";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { diffLines } from "../lib/line-diff";
 import styles from "./manifest-editor.module.scss";
 
 const DEFAULT_FILENAME = "manifest.yaml";
@@ -21,15 +22,23 @@ export interface ManifestEditorProps {
   engine: SimEngine;
   onApply: (command: string) => string;
   defaultOpen?: boolean;
+  requestedFile?: { filename: string; seq: number } | null;
 }
 
-export function ManifestEditor({ engine, onApply, defaultOpen = false }: ManifestEditorProps) {
+export function ManifestEditor({
+  engine,
+  onApply,
+  defaultOpen = false,
+  requestedFile = null,
+}: ManifestEditorProps) {
   const selectId = useId();
   const textareaId = useId();
+  const gutterRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(defaultOpen);
   const [files, setFiles] = useState<string[]>([]);
   const [activeFile, setActiveFile] = useState<string>(DEFAULT_FILENAME);
   const [draft, setDraft] = useState<string>(DEFAULT_MANIFEST);
+  const [mode, setMode] = useState<"edit" | "diff">("edit");
   const [newName, setNewName] = useState("");
   const [addingFile, setAddingFile] = useState(false);
   const [status, setStatus] = useState<{ text: string; error: boolean } | null>(null);
@@ -46,10 +55,33 @@ export function ManifestEditor({ engine, onApply, defaultOpen = false }: Manifes
       setActiveFile(DEFAULT_FILENAME);
       setDraft(DEFAULT_MANIFEST);
     }
+    setMode("edit");
     setAddingFile(false);
     setNewName("");
     setStatus(null);
   }, [engine]);
+
+  useEffect(() => {
+    if (requestedFile === null) {
+      return;
+    }
+    const content = engine.readFile(requestedFile.filename);
+    if (content === undefined) {
+      return;
+    }
+    const nextFiles = [...new Set([...engine.listFiles(), requestedFile.filename])].sort();
+    setFiles(nextFiles);
+    setActiveFile(requestedFile.filename);
+    setDraft(content);
+    setMode("edit");
+    setOpen(true);
+    setStatus({ text: `Loaded ${requestedFile.filename} from kubectl edit`, error: false });
+  }, [engine, requestedFile]);
+
+  const savedContent = engine.readFile(activeFile) ?? "";
+  const diff = useMemo(() => diffLines(savedContent, draft), [savedContent, draft]);
+  const hasChanges = savedContent !== draft;
+  const lineCount = Math.max(1, draft.split("\n").length);
 
   const selectFile = (name: string) => {
     engine.writeFile(activeFile, draft);
@@ -153,6 +185,16 @@ export function ManifestEditor({ engine, onApply, defaultOpen = false }: Manifes
             >
               {addingFile ? "Cancel" : "New file"}
             </Button>
+            <Button
+              size="sm"
+              variant={mode === "diff" ? "primary" : "secondary"}
+              type="button"
+              data-testid="manifest-diff-toggle"
+              aria-pressed={mode === "diff"}
+              onClick={() => setMode((value) => (value === "edit" ? "diff" : "edit"))}
+            >
+              {mode === "diff" ? "Back to edit" : hasChanges ? "Diff *" : "Diff"}
+            </Button>
           </div>
 
           {addingFile ? (
@@ -177,18 +219,58 @@ export function ManifestEditor({ engine, onApply, defaultOpen = false }: Manifes
             </div>
           ) : null}
 
-          <label htmlFor={textareaId} className="sr-only">
-            YAML manifest content
-          </label>
-          <textarea
-            id={textareaId}
-            className={styles.textarea}
-            aria-label="YAML manifest content"
-            data-testid="manifest-textarea"
-            spellCheck={false}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
+          {mode === "edit" ? (
+            <div className={styles.editorFrame}>
+              <div ref={gutterRef} className={styles.gutter} aria-hidden="true">
+                {Array.from({ length: lineCount }, (_, idx) => idx + 1).map((lineNumber) => (
+                  <span key={`line-${lineNumber}`}>{lineNumber}</span>
+                ))}
+              </div>
+              <label htmlFor={textareaId} className="sr-only">
+                YAML manifest content
+              </label>
+              <textarea
+                id={textareaId}
+                className={styles.textarea}
+                aria-label="YAML manifest content"
+                data-testid="manifest-textarea"
+                spellCheck={false}
+                value={draft}
+                onScroll={(event) => {
+                  if (gutterRef.current !== null) {
+                    gutterRef.current.scrollTop = event.currentTarget.scrollTop;
+                  }
+                }}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </div>
+          ) : (
+            <section
+              className={styles.diffView}
+              data-testid="manifest-diff"
+              aria-label="YAML diff preview"
+            >
+              {!hasChanges ? (
+                <p className={styles.diffEmpty}>No unsaved changes in {activeFile}.</p>
+              ) : (
+                diff.map((line) => (
+                  <div
+                    key={`${line.kind}-${line.oldLine ?? "x"}-${line.newLine ?? "x"}`}
+                    className={cx(
+                      styles.diffLine,
+                      line.kind === "added" && styles.diffAdded,
+                      line.kind === "removed" && styles.diffRemoved,
+                    )}
+                  >
+                    <span className={styles.diffPrefix} aria-hidden="true">
+                      {line.kind === "added" ? "+" : line.kind === "removed" ? "-" : " "}
+                    </span>
+                    <span>{line.text.length === 0 ? " " : line.text}</span>
+                  </div>
+                ))
+              )}
+            </section>
+          )}
 
           <div className={styles.actions}>
             <div className={styles.toolbar}>

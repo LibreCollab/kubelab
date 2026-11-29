@@ -80,24 +80,90 @@
   font-size: 0.8125rem;
 }
 
+.editorFrame {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  overflow: hidden;
+
+  &:focus-within {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -1px;
+  }
+}
+
+.gutter {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-2);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-align: right;
+  user-select: none;
+  overflow: hidden;
+  min-width: 2.25rem;
+}
+
 .textarea {
   width: 100%;
   min-height: 11rem;
   padding: var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: #0d1017;
+  border: 0;
+  background: transparent;
   color: var(--color-text);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.45;
   resize: vertical;
   tab-size: 2;
+  outline: none;
+}
 
-  &:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -1px;
-  }
+.diffView {
+  min-height: 11rem;
+  max-height: 20rem;
+  overflow: auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  padding: var(--space-2) 0;
+}
+
+.diffEmpty {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-subtle);
+}
+
+.diffLine {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  white-space: pre;
+}
+
+.diffPrefix {
+  color: var(--color-subtle);
+  user-select: none;
+  width: 0.75rem;
+  flex: 0 0 auto;
+}
+
+.diffAdded {
+  background: rgb(16 185 129 / 14%);
+}
+
+.diffRemoved {
+  background: rgb(239 68 68 / 14%);
 }
 
 .actions {

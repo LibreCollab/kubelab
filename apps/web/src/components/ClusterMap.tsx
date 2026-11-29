@@ -9,15 +9,23 @@ import {
   type KubeService,
   matchesLabels,
   type Pod,
+  type SimEngine,
 } from "@kubelab/sim";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import styles from "./cluster-map.module.scss";
 
 const MAX_VISIBLE_PODS = 10;
 
+interface InspectedResource {
+  resource: "node" | "pod" | "deployment" | "service";
+  name: string;
+  namespace: string;
+}
+
 export interface ClusterMapProps {
+  engine?: SimEngine;
   nodes: KubeNode[];
   deployments: KubeDeployment[];
   replicaSets: KubeReplicaSet[];
@@ -54,7 +62,7 @@ function selectorLabel(selector: Record<string, string>): string {
     : entries.map(([name, value]) => `${name}=${value}`).join(",");
 }
 
-function PodChips({ pods }: { pods: Pod[] }) {
+function PodChips({ pods, onSelectPod }: { pods: Pod[]; onSelectPod?: (pod: Pod) => void }) {
   const visible = pods.slice(0, MAX_VISIBLE_PODS);
   const hidden = pods.length - visible.length;
 
@@ -72,9 +80,24 @@ function PodChips({ pods }: { pods: Pod[] }) {
           data-state={podState(pod)}
           title={`${pod.metadata.name} · ${pod.status.phase}`}
         >
-          <span className={styles.podDot} aria-hidden="true" />
-          <span className={styles.podName}>{pod.metadata.name}</span>
-          <span className={styles.srOnly}>{pod.status.phase}</span>
+          {onSelectPod !== undefined ? (
+            <button
+              type="button"
+              className={styles.podButton}
+              data-testid={`cluster-pod-${pod.metadata.name}`}
+              onClick={() => onSelectPod(pod)}
+            >
+              <span className={styles.podDot} aria-hidden="true" />
+              <span className={styles.podName}>{pod.metadata.name}</span>
+              <span className={styles.srOnly}>{pod.status.phase}</span>
+            </button>
+          ) : (
+            <>
+              <span className={styles.podDot} aria-hidden="true" />
+              <span className={styles.podName}>{pod.metadata.name}</span>
+              <span className={styles.srOnly}>{pod.status.phase}</span>
+            </>
+          )}
         </li>
       ))}
       {hidden > 0 ? <li className={styles.more}>+{hidden}</li> : null}
@@ -82,7 +105,15 @@ function PodChips({ pods }: { pods: Pod[] }) {
   );
 }
 
-function ReplicaSetRow({ replicaSet, pods }: { replicaSet: KubeReplicaSet; pods: Pod[] }) {
+function ReplicaSetRow({
+  replicaSet,
+  pods,
+  onSelectPod,
+}: {
+  replicaSet: KubeReplicaSet;
+  pods: Pod[];
+  onSelectPod?: (pod: Pod) => void;
+}) {
   const ready = pods.filter(isPodReady).length;
   const state =
     replicaSet.spec.replicas === 0
@@ -108,12 +139,13 @@ function ReplicaSetRow({ replicaSet, pods }: { replicaSet: KubeReplicaSet; pods:
         </span>
         <span className={styles.srOnly}>{state}</span>
       </div>
-      <PodChips pods={pods} />
+      <PodChips pods={pods} {...(onSelectPod === undefined ? {} : { onSelectPod })} />
     </div>
   );
 }
 
 export function ClusterMap({
+  engine,
   nodes,
   deployments,
   replicaSets,
@@ -129,6 +161,55 @@ export function ClusterMap({
   const dialogRef = useRef<HTMLElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
+  const [selectedResource, setSelectedResource] = useState<InspectedResource | null>(null);
+  const [inspectTab, setInspectTab] = useState<"describe" | "logs">("describe");
+  const [copiedCommand, setCopiedCommand] = useState(false);
+
+  const selectResource = (target: InspectedResource) => {
+    setSelectedResource(target);
+    setInspectTab("describe");
+    setCopiedCommand(false);
+  };
+
+  const handleSelectPod =
+    engine === undefined
+      ? undefined
+      : (pod: Pod) =>
+          selectResource({
+            resource: "pod",
+            name: pod.metadata.name,
+            namespace: pod.metadata.namespace,
+          });
+
+  const inspectCommand = (() => {
+    if (selectedResource === null) {
+      return "";
+    }
+    const nsFlag =
+      selectedResource.resource !== "node" && selectedResource.namespace !== "default"
+        ? ` -n ${selectedResource.namespace}`
+        : "";
+    if (selectedResource.resource === "pod" && inspectTab === "logs") {
+      return `kubectl logs ${selectedResource.name}${nsFlag}`;
+    }
+    return `kubectl describe ${selectedResource.resource} ${selectedResource.name}${nsFlag}`;
+  })();
+
+  const inspectOutput =
+    engine !== undefined && inspectCommand.length > 0 ? engine.inspect(inspectCommand).output : "";
+
+  const copyInspectCommand = async () => {
+    if (inspectCommand.length === 0) {
+      return;
+    }
+    try {
+      await navigator.clipboard?.writeText(inspectCommand);
+      setCopiedCommand(true);
+      window.setTimeout(() => setCopiedCommand(false), 1500);
+    } catch {
+      // Clipboard may be unavailable.
+    }
+  };
 
   useEffect(() => {
     if (!open) {
@@ -305,17 +386,74 @@ export function ClusterMap({
                   </div>
                 </header>
                 <section className={styles.mapBody} aria-label="Cluster resources">
+                  {engine !== undefined && selectedResource !== null ? (
+                    <section
+                      className={styles.inspector}
+                      data-testid="cluster-inspector"
+                      aria-label={`Inspecting ${selectedResource.resource} ${selectedResource.name}`}
+                    >
+                      <div className={styles.inspectorHead}>
+                        <div className={styles.inspectorTabs}>
+                          <button
+                            type="button"
+                            className={styles.inspectorTab}
+                            data-active={inspectTab === "describe"}
+                            onClick={() => setInspectTab("describe")}
+                          >
+                            Describe
+                          </button>
+                          {selectedResource.resource === "pod" ? (
+                            <button
+                              type="button"
+                              className={styles.inspectorTab}
+                              data-active={inspectTab === "logs"}
+                              onClick={() => setInspectTab("logs")}
+                            >
+                              Logs
+                            </button>
+                          ) : null}
+                          <code className={styles.inspectorCmd}>{inspectCommand}</code>
+                        </div>
+                        <div className={styles.inspectorActions}>
+                          <button
+                            type="button"
+                            className={styles.inspectorBtn}
+                            onClick={() => void copyInspectCommand()}
+                          >
+                            {copiedCommand ? "Copied" : "Copy command"}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.inspectorBtn}
+                            onClick={() => setSelectedResource(null)}
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+                      <pre className={styles.inspectorOutput}>{inspectOutput}</pre>
+                    </section>
+                  ) : null}
                   <div className={styles.nodes}>
                     {nodes.map((node) => {
                       const assigned = pods.filter(
                         (pod) => pod.spec.nodeName === node.metadata.name,
                       ).length;
                       return (
-                        <div
+                        <button
                           key={node.metadata.name}
+                          type="button"
                           className={styles.node}
                           data-testid={`cluster-node-${node.metadata.name}`}
                           data-state={node.status.ready ? "ready" : "not-ready"}
+                          onClick={() =>
+                            engine !== undefined &&
+                            selectResource({
+                              resource: "node",
+                              name: node.metadata.name,
+                              namespace: "",
+                            })
+                          }
                         >
                           <span className={styles.nodeDot} aria-hidden="true" />
                           <span className={styles.nodeName}>{node.metadata.name}</span>
@@ -326,7 +464,7 @@ export function ClusterMap({
                           <span className={styles.srOnly}>
                             {node.status.ready ? "Ready" : "Not ready"}
                           </span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -380,7 +518,23 @@ export function ClusterMap({
                               <div className={styles.deploymentHead}>
                                 <div>
                                   <span className={styles.kind}>Deployment</span>
-                                  <strong>{objectName(deployment)}</strong>
+                                  {engine !== undefined ? (
+                                    <button
+                                      type="button"
+                                      className={styles.podButton}
+                                      onClick={() =>
+                                        selectResource({
+                                          resource: "deployment",
+                                          name: deployment.metadata.name,
+                                          namespace: deployment.metadata.namespace,
+                                        })
+                                      }
+                                    >
+                                      <strong>{objectName(deployment)}</strong>
+                                    </button>
+                                  ) : (
+                                    <strong>{objectName(deployment)}</strong>
+                                  )}
                                 </div>
                                 <span className={styles.count}>
                                   {ready}/{deployment.spec.replicas}
@@ -403,6 +557,9 @@ export function ClusterMap({
                                         replicaSet.metadata.name,
                                       )}
                                       replicaSet={replicaSet}
+                                      {...(handleSelectPod === undefined
+                                        ? {}
+                                        : { onSelectPod: handleSelectPod })}
                                       pods={
                                         podsByReplicaSet.get(
                                           key(
@@ -438,7 +595,12 @@ export function ClusterMap({
                                 {standalonePods.filter(isPodReady).length}/{standalonePods.length}
                               </span>
                             </div>
-                            <PodChips pods={standalonePods} />
+                            <PodChips
+                              pods={standalonePods}
+                              {...(handleSelectPod === undefined
+                                ? {}
+                                : { onSelectPod: handleSelectPod })}
+                            />
                           </article>
                         ) : null}
                       </div>
@@ -526,7 +688,23 @@ export function ClusterMap({
                               <div className={styles.deploymentHead}>
                                 <div>
                                   <span className={styles.kind}>{service.spec.type}</span>
-                                  <strong>{objectName(service)}</strong>
+                                  {engine !== undefined ? (
+                                    <button
+                                      type="button"
+                                      className={styles.podButton}
+                                      onClick={() =>
+                                        selectResource({
+                                          resource: "service",
+                                          name: service.metadata.name,
+                                          namespace: service.metadata.namespace,
+                                        })
+                                      }
+                                    >
+                                      <strong>{objectName(service)}</strong>
+                                    </button>
+                                  ) : (
+                                    <strong>{objectName(service)}</strong>
+                                  )}
                                 </div>
                                 <span className={styles.count}>{endpoints.length} ep</span>
                               </div>

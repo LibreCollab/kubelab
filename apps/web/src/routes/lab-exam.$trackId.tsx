@@ -182,6 +182,9 @@ function LabExamSession({ trackId }: { trackId: string }) {
   const [result, setResult] = useState<LabResult | null>(null);
   const [runKey, setRunKey] = useState(0);
   const [deadline, setDeadline] = useState<number | null>(null);
+  const [requestedFile, setRequestedFile] = useState<{ filename: string; seq: number } | null>(
+    null,
+  );
   const submittedRef = useRef(false);
   const [, forceUpdate] = useReducer((value: number) => value + 1, 0);
   const durationSeconds = (exam?.durationMinutes ?? 0) * 60;
@@ -321,9 +324,13 @@ function LabExamSession({ trackId }: { trackId: string }) {
     if (runtime === undefined) {
       return "";
     }
-    const response = runtime.engine.execute(input).output;
+    const executed = runtime.engine.execute(input);
+    if (executed.editTarget !== undefined) {
+      const filename = executed.editTarget.filename;
+      setRequestedFile((prev) => ({ filename, seq: (prev?.seq ?? 0) + 1 }));
+    }
     forceUpdate();
-    return response;
+    return executed.output;
   };
 
   const start = () => {
@@ -439,7 +446,12 @@ function LabExamSession({ trackId }: { trackId: string }) {
                 complete={(input, cursor) => completeInput(input, cursor, runtime.engine)}
               />
             </div>
-            <ManifestEditor key={runtime.task.id} engine={runtime.engine} onApply={execute} />
+            <ManifestEditor
+              key={runtime.task.id}
+              engine={runtime.engine}
+              onApply={execute}
+              requestedFile={requestedFile}
+            />
           </section>
         </div>
       ) : null}

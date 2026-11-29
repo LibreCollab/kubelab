@@ -1,0 +1,17 @@
+{
+  "name": "Kubelab — Interactive Kubernetes Lab",
+  "short_name": "Kubelab",
+  "description": "Learn Kubernetes by running it: deterministic in-browser simulator, interactive lessons, sandbox, and CNCF certification prep.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#171923",
+  "theme_color": "#171923",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

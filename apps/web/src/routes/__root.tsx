@@ -1,9 +1,18 @@
 import { Link, Outlet } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { useProgress } from "../lib/progress-context";
+import { applyTheme, readStoredTheme, type ThemeMode } from "../lib/theme";
 
 export function RootLayout() {
   const { xp, streak } = useProgress();
+  const [theme, setTheme] = useState<ThemeMode>(() => readStoredTheme());
+
+  const handleToggleTheme = () => {
+    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    setTheme(next);
+  };
 
   return (
     <div className="app-shell">
@@ -33,6 +42,16 @@ export function RootLayout() {
           <Link to="/sandbox" activeProps={{ className: "is-active" }}>
             Sandbox
           </Link>
+          <button
+            type="button"
+            className="theme-toggle"
+            data-testid="theme-toggle"
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            aria-pressed={theme === "light"}
+            onClick={handleToggleTheme}
+          >
+            {theme === "dark" ? "Light" : "Dark"}
+          </button>
           <span className="badge badge-muted">pre-alpha</span>
         </nav>
       </header>

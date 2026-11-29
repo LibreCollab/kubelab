@@ -288,6 +288,18 @@ export class SimEngine {
     return result;
   }
 
+  /**
+   * Read-only inspection helper used by UI surfaces (e.g. ClusterMap) to render
+   * live `describe` or `logs` output without mutating recorded command history.
+   */
+  inspect(input: string): CommandResult {
+    const parsed = parseCommand(input);
+    if ("error" in parsed) {
+      return { ok: false, output: `error: ${parsed.error}` };
+    }
+    return this.#execute(parsed);
+  }
+
   #execute(parsed: ParsedCommand): CommandResult {
     switch (parsed.verb) {
       case "help":

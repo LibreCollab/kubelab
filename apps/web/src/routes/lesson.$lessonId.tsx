@@ -20,6 +20,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { ClusterMap } from "../components/ClusterMap";
 import { ClusterScene } from "../components/ClusterScene";
+import { KubectlCheatsheet } from "../components/KubectlCheatsheet";
 import { ManifestEditor } from "../components/ManifestEditor";
 import { Terminal } from "../components/Terminal";
 import { type CheckResult, evaluateChecks } from "../lib/checks";
@@ -135,6 +136,9 @@ function mutatesCluster(command: ParsedCommand): boolean {
 function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [clusterOpen, setClusterOpen] = useState(false);
+  const [requestedFile, setRequestedFile] = useState<{ filename: string; seq: number } | null>(
+    null,
+  );
   const [scene, setScene] = useState<ChangeScene | null>(null);
   const sceneRef = useRef<ChangeScene | null>(null);
   const sceneTicksRef = useRef(0);
@@ -255,6 +259,10 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
         sceneTicksRef.current = 0;
         setScene(nextScene);
       }
+    }
+    if (result.editTarget !== undefined) {
+      const filename = result.editTarget.filename;
+      setRequestedFile((prev) => ({ filename, seq: (prev?.seq ?? 0) + 1 }));
     }
     const status = checkpointStatus(readChecks());
 
@@ -387,6 +395,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
                 <span>cluster: kubelab</span>
                 <span className={styles.liveStatus}>live</span>
                 <ClusterMap
+                  engine={engine}
                   nodes={engine.store.list<KubeNode>("Node")}
                   deployments={engine.store.list<KubeDeployment>("Deployment")}
                   replicaSets={engine.store.list<KubeReplicaSet>("ReplicaSet")}
@@ -409,7 +418,13 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
                 follow={followLogs}
                 complete={(input, cursor) => completeInput(input, cursor, engine)}
               />
-              <ManifestEditor key={lesson.id} engine={engine} onApply={execute} />
+              <ManifestEditor
+                key={lesson.id}
+                engine={engine}
+                onApply={execute}
+                requestedFile={requestedFile}
+              />
+              <KubectlCheatsheet />
               <p className={styles.hint}>
                 Simulated cluster · {lesson.scenario.nodes.length} node · commands never leave your
                 browser.
