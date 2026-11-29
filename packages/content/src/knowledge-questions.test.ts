@@ -16,6 +16,21 @@ describe("knowledge question banks", () => {
       expect(bank).toHaveLength(100);
       expect(new Set(bank.map((question) => question.id)).size).toBe(100);
       expect(new Set(bank.map((question) => question.prompt)).size).toBe(100);
+      const normalizedPrompts = bank.map((question) =>
+        question.prompt
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .trim(),
+      );
+      expect(new Set(normalizedPrompts).size).toBe(100);
+
+      const scenarioCount = bank.filter(
+        (question) =>
+          question.prompt.includes("Given ") ||
+          question.prompt.includes("Scenario:") ||
+          question.prompt.includes("kubectl "),
+      ).length;
+      expect(scenarioCount).toBeGreaterThanOrEqual(10);
 
       for (const question of bank) {
         expect(question.options).toHaveLength(4);

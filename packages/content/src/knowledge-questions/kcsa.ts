@@ -45,7 +45,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-least",
     "kcsa-overview",
-    "A CI ServiceAccount can delete every namespace. Which principle is violated?",
+    "Scenario: `kubectl auth can-i delete namespaces --as=system:serviceaccount:ci:builder` returns `yes`. Which security principle is violated?",
     "Least privilege",
     ["Immutability", "Observability", "Idempotency"],
     "Identities should receive only the permissions their task requires.",
@@ -529,7 +529,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-netpol",
     "kcsa-kubernetes-security",
-    "A Namespace has a default-deny ingress policy. What traffic is allowed?",
+    'Given YAML `kind: NetworkPolicy; spec: { podSelector: {}, policyTypes: ["Ingress"] }` in namespace `prod`, what ingress traffic is allowed?',
     "Only traffic explicitly allowed by another policy",
     ["All traffic", "Only egress", "Only node traffic"],
     "Default deny blocks matching traffic unless allow rules permit it.",
@@ -541,7 +541,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-secret-b64",
     "kcsa-kubernetes-security",
-    "A Secret is base64-encoded. What does that prove?",
+    "Given YAML `kind: Secret; data: { token: c2VjcmV0 }`, what does the base64 value prove?",
     "Only that it is encoded, not encrypted",
     ["That it is encrypted at rest", "That it is safe to commit", "That RBAC is disabled"],
     "Base64 does not protect confidentiality.",
@@ -589,7 +589,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-runasnonroot",
     "kcsa-kubernetes-security",
-    "What does runAsNonRoot: true prevent?",
+    "Given Pod YAML `securityContext: { runAsNonRoot: true }`, what does this setting prevent?",
     "Starting the container as UID 0",
     ["Mounting a ConfigMap", "Using a Service", "Pulling an image"],
     "It rejects root execution and is required by restricted Pod Security.",
@@ -601,7 +601,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-readonlyroot",
     "kcsa-kubernetes-security",
-    "What does readOnlyRootFilesystem: true restrict?",
+    "Given container YAML `securityContext: { readOnlyRootFilesystem: true }`, what does it restrict?",
     "Writes to the container root filesystem",
     ["Network egress", "Secret reads", "Node scheduling"],
     "The container root becomes read-only; writable paths need explicit volumes.",
@@ -613,7 +613,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-allowpriv",
     "kcsa-kubernetes-security",
-    "What does allowPrivilegeEscalation: false prevent?",
+    "Given container YAML `securityContext: { allowPrivilegeEscalation: false }`, what does it prevent?",
     "Gaining more privileges than the parent process",
     ["Pulling images", "Reading logs", "Creating Services"],
     "It blocks setuid and similar privilege escalation paths.",
@@ -769,7 +769,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-hostpath-escape",
     "kcsa-threat-model",
-    "How can hostPath contribute to node compromise?",
+    "Given Pod YAML `volumes: [{ name: host-etc, hostPath: { path: /etc } }]`, why is this a node compromise risk?",
     "It can expose sensitive node paths to a container",
     ["It encrypts traffic", "It creates certificates", "It limits CPU"],
     "Writable hostPath mounts can modify node configuration or read credentials.",
@@ -781,14 +781,14 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-metadata",
     "kcsa-threat-model",
-    "Why can a metadata endpoint be a privilege escalation path?",
-    "It may return cloud credentials to a workload",
-    ["It stores container logs", "It schedules Pods", "It terminates TLS"],
-    "Metadata access can grant cloud identity if workloads are not restricted.",
-    "node-control-plane-troubleshooting",
-    "Node and control plane failures",
-    "observability",
-    "Metadata risk",
+    "Given Pod YAML `spec: { hostPID: true, containers: [{ securityContext: { privileged: true } }] }`, what threat does this create?",
+    "Container escape and visibility into host processes",
+    ["Faster DNS resolution", "Automatic TLS rotation", "Lower CPU throttling"],
+    "Sharing the host PID namespace with a privileged container lets an attacker inspect or signal host processes and break isolation.",
+    "pod-security-101",
+    "Pod hardening",
+    "security",
+    "Host isolation risk",
   ),
   q(
     "kcsa-dns",
@@ -977,7 +977,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-runtimeclass",
     "kcsa-platform-security",
-    "What does a RuntimeClass select?",
+    "Given Pod YAML `spec: { runtimeClassName: gvisor }`, what does this field select?",
     "A container runtime configuration for a Pod",
     ["A Service port", "A namespace quota", "An Ingress host"],
     "RuntimeClass can select sandboxed or specialised runtimes.",
@@ -1001,7 +1001,7 @@ export const kcsaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcsa-admission-policy",
     "kcsa-platform-security",
-    "What can an admission policy enforce?",
+    "Scenario: `kubectl apply -f pod.yaml` is rejected before etcd persistence because `image: untrusted.io/app:latest` violates cluster rules. What can an admission policy enforce?",
     "Allowed images, labels, privileges, and resource settings",
     ["Container image compression", "DNS TTL only", "Node hardware only"],
     "Policy engines evaluate requests before objects are persisted.",

@@ -45,7 +45,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-kubelet",
     "kcna-fundamentals",
-    "A Pod is assigned to a node but its containers have not started. Which node component starts them?",
+    "Scenario: `kubectl describe pod api` shows `Scheduled: Successfully assigned default/api to node-2`, but the container never starts. Which node component is responsible for starting it?",
     "kubelet",
     ["kube-scheduler", "kube-proxy", "CoreDNS"],
     "The kubelet watches assigned Pods and asks the runtime to start containers.",
@@ -81,7 +81,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-scheduler",
     "kcna-fundamentals",
-    "A new Pod has no node assigned. Which component selects a node?",
+    "Scenario: `kubectl get pod web -o yaml` shows `status.phase: Pending` and no `spec.nodeName`. Which control-plane component assigns it to a node?",
     "kube-scheduler",
     ["kubelet", "kube-proxy", "etcd"],
     "The scheduler filters and scores nodes, then binds the Pod to one.",
@@ -105,7 +105,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-kube-proxy",
     "kcna-fundamentals",
-    "Which node component programs Service traffic rules?",
+    "Scenario: Pods on `node-1` can reach backend Pod IPs directly, but traffic to Service `ClusterIP: 10.96.0.15` times out. Which node component maintains Service forwarding rules?",
     "kube-proxy",
     ["kube-scheduler", "etcd", "kubelet"],
     "kube-proxy implements Service networking rules on each node using the selected dataplane.",
@@ -517,7 +517,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-pdb",
     "kcna-fundamentals",
-    "Which object limits voluntary disruptions during a drain?",
+    "Given YAML `spec: { minAvailable: 2, selector: { matchLabels: { app: api } } }`, which Kubernetes object enforces this limit during `kubectl drain`?",
     "PodDisruptionBudget",
     ["ResourceQuota", "NetworkPolicy", "StorageClass"],
     "A PDB constrains voluntary evictions to protect availability.",
@@ -529,7 +529,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-quota",
     "kcna-fundamentals",
-    "A namespace must cap total Pods and CPU requests. Which object should be used?",
+    'Given YAML `spec: { hard: { pods: "10", "requests.cpu": "4" } }`, which object caps aggregate namespace consumption?',
     "ResourceQuota",
     ["LimitRange", "NetworkPolicy", "RoleBinding"],
     "ResourceQuota limits aggregate namespace consumption.",
@@ -541,7 +541,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-rolling",
     "kcna-orchestration",
-    "A Deployment must replace Pods gradually while keeping capacity. Which strategy fits?",
+    "Given Deployment YAML `strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }`, which strategy replaces Pods gradually without losing capacity?",
     "RollingUpdate",
     ["Recreate", "NodePort", "Immutable"],
     "RollingUpdate replaces Pods incrementally with surge and availability limits.",
@@ -613,7 +613,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-service-selector",
     "kcna-orchestration",
-    "A Service selects app=web but Pods have app=api. What is true?",
+    "Given Service YAML `spec: { selector: { app: web }, ports: [{ port: 80 }] }` while running Pods have `metadata.labels: { app: api }`, what is the result?",
     "The Service has no endpoints",
     ["The Service routes to api Pods", "The Pods are restarted", "The Service becomes a NodePort"],
     "The selector must match Pod labels for endpoints to be created.",
@@ -865,7 +865,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-unschedulable",
     "kcna-orchestration",
-    "A Pod is Pending with a scheduler event naming insufficient CPU. What is the next step?",
+    "Scenario: `kubectl describe pod worker` reports `Events: FailedScheduling 0/3 nodes are available: 3 Insufficient cpu`. What is the right remediation?",
     "Reduce requests or add capacity",
     ["Delete the API server", "Change the DNS name", "Rotate certificates"],
     "The scheduler cannot place the Pod when no node has enough allocatable CPU.",
@@ -889,7 +889,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-ingress-path",
     "kcna-delivery",
-    "An Ingress rule has path /api and backend web:80. What does it route?",
+    "Given Ingress YAML `rules: [{ host: app.example.com, path: /api, backend: { service: { name: web, port: { number: 80 } } } }]`, what traffic does it route?",
     "Requests under /api to Service web",
     ["All DNS queries to web", "Only HTTPS to the API server", "Node metrics to web"],
     "The rule matches the path and forwards to the named Service and port.",
@@ -901,7 +901,7 @@ export const kcnaKnowledgeSeeds: KnowledgeQuestionSeed[] = [
   q(
     "kcna-tls",
     "kcna-delivery",
-    "An Ingress needs HTTPS for shop.example.com. What must it reference?",
+    'Given Ingress YAML `spec: { tls: [{ hosts: ["shop.example.com"], secretName: shop-tls }] }`, what must `shop-tls` reference?',
     "A TLS Secret for the host",
     ["A ServiceAccount", "A ResourceQuota", "A PVC"],
     "Ingress TLS references certificate data in a Secret.",
