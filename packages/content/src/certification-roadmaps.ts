@@ -334,7 +334,7 @@ export const certificationDomains: CertificationDomain[] = [
       "config-secret-volumes",
       "seccomp-apparmor",
     ],
-    taskIds: ["ckad-config", "ckad-secret", "ckad-incident-config", "ckad-envfrom", "ckad-secret"],
+    taskIds: ["ckad-config", "ckad-secret", "ckad-incident-config", "ckad-envfrom"],
     questionUnits: [],
   },
   {
@@ -452,7 +452,13 @@ const additionalDomainTasks: Record<string, string[]> = {
     "cka-capstone-scaling",
   ],
   "cka-networking": ["cka-nodeport-service", "cka-capstone-service", "cka-capstone-tls"],
-  "cka-storage": ["cka-capstone-storage"],
+  "cka-storage": ["cka-capstone-storage", "cka-storage-reclaim"],
+  "cka-troubleshooting": [
+    "cka-troubleshoot-crashloop",
+    "cka-troubleshoot-netpol-block",
+    "cka-troubleshoot-quota-pending",
+    "cka-troubleshoot-taint-unschedulable",
+  ],
   "ckad-design-build": [
     "ckad-sidecar",
     "ckad-statefulset",
@@ -467,9 +473,21 @@ const additionalDomainTasks: Record<string, string[]> = {
     "ckad-rollout-check",
     "ckad-capstone-rollout",
   ],
-  "ckad-observability": ["ckad-hpa-inspect", "ckad-capstone-probes"],
+  "ckad-observability": [
+    "ckad-hpa-inspect",
+    "ckad-capstone-probes",
+    "ckad-obs-startup-probe",
+    "ckad-obs-liveness-fix",
+    "ckad-obs-logs-container",
+  ],
   "ckad-config-security": ["ckad-config-volume", "ckad-secret-volume", "ckad-incident-secret"],
   "ckad-services": ["ckad-tls-route", "ckad-capstone-app"],
+  "cks-cluster-setup": [
+    "cks-setup-netpol-isolate",
+    "cks-setup-tls-ingress",
+    "cks-setup-psa-namespace",
+    "cks-setup-audit-node",
+  ],
   "cks-cluster-hardening": [
     "cks-secret-rbac",
     "cks-namespace-hardening",

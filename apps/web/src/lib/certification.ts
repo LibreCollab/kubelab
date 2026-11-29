@@ -1,4 +1,4 @@
-import type { CertificationExam, ExamQuestion } from "@kubelab/content";
+import type { CertificationExam, ExamQuestion } from "@kubelab/content/exams";
 
 import { progressDb } from "./progress-db";
 
@@ -173,10 +173,24 @@ export async function saveLabExamAttempt(
   });
 }
 
-export async function latestLabExamAttempts(): Promise<LabExamAttempt[]> {
+export async function latestLabExamAttempts(trackId?: string): Promise<LabExamAttempt[]> {
+  if (trackId !== undefined) {
+    const rows = await progressDb.labExamAttempts
+      .where("trackId")
+      .equals(trackId)
+      .sortBy("completedAt");
+    return rows.reverse().slice(0, 10);
+  }
   return progressDb.labExamAttempts.orderBy("completedAt").reverse().limit(10).toArray();
 }
 
-export async function latestExamAttempts(): Promise<ExamAttempt[]> {
+export async function latestExamAttempts(trackId?: string): Promise<ExamAttempt[]> {
+  if (trackId !== undefined) {
+    const rows = await progressDb.examAttempts
+      .where("trackId")
+      .equals(trackId)
+      .sortBy("completedAt");
+    return rows.reverse().slice(0, 10);
+  }
   return progressDb.examAttempts.orderBy("completedAt").reverse().limit(10).toArray();
 }

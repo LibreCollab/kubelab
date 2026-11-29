@@ -49,6 +49,12 @@ const practiceRoute = createRoute({
   component: lazyRouteComponent(() => import("./routes/practice"), "PracticePage"),
 });
 
+const sandboxRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sandbox",
+  component: lazyRouteComponent(() => import("./routes/sandbox"), "SandboxPage"),
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   lessonRoute,
@@ -56,6 +62,7 @@ const routeTree = rootRoute.addChildren([
   examRoute,
   labExamRoute,
   practiceRoute,
+  sandboxRoute,
 ]);
 
 export const router = createRouter({

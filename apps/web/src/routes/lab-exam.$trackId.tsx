@@ -1,4 +1,8 @@
-import { type ExamTask, getCertificationExam } from "@kubelab/content";
+import {
+  type CertificationExam,
+  type ExamTask,
+  loadCertificationExam,
+} from "@kubelab/content/exams";
 import {
   type KubeConfigMap,
   type KubeDeployment,
@@ -10,11 +14,13 @@ import {
 } from "@kubelab/sim";
 import { Button, cx } from "@kubelab/ui";
 import { Link, useParams } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
+import { ManifestEditor } from "../components/ManifestEditor";
 import { Terminal } from "../components/Terminal";
 import { type LabTaskResult, saveLabExamAttempt } from "../lib/certification";
 import { type CheckResult, evaluateChecks } from "../lib/checks";
+import { completeInput } from "../lib/tab-complete";
 import styles from "./certification.module.scss";
 
 interface TaskRuntime {
@@ -144,14 +150,39 @@ const TASKS_PER_PAGE = 5;
 
 export function LabExamPage() {
   const { trackId } = useParams({ from: "/lab-exam/$trackId" });
-  const exam = getCertificationExam(trackId);
+  return <LabExamSession key={trackId} trackId={trackId} />;
+}
+
+function LabExamSession({ trackId }: { trackId: string }) {
+  const [exam, setExam] = useState<CertificationExam | undefined>(undefined);
+  const [loadingExam, setLoadingExam] = useState(true);
   const [phase, setPhase] = useState<"intro" | "running" | "review">("intro");
+
+  useEffect(() => {
+    let active = true;
+    setLoadingExam(true);
+    void loadCertificationExam(trackId)
+      .then((loaded) => {
+        if (active) {
+          setExam(loaded);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingExam(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [trackId]);
   const [selected, setSelected] = useState(0);
   const [page, setPage] = useState(0);
   const [remaining, setRemaining] = useState(45 * 60);
   const [result, setResult] = useState<LabResult | null>(null);
   const [runKey, setRunKey] = useState(0);
   const [deadline, setDeadline] = useState<number | null>(null);
+  const submittedRef = useRef(false);
   const [, forceUpdate] = useReducer((value: number) => value + 1, 0);
   const durationSeconds = (exam?.durationMinutes ?? 0) * 60;
   const orderedTasks = useMemo(
@@ -194,9 +225,10 @@ export function LabExamPage() {
   }, [exam, orderedTasks]);
 
   const submit = useCallback(() => {
-    if (phase !== "running") {
+    if (phase !== "running" || submittedRef.current) {
       return;
     }
+    submittedRef.current = true;
     const next = scoreTasks(runtimes, exam?.passingScore ?? 70);
     runtimes.forEach((runtime) => {
       runtime.engine.pause();
@@ -245,6 +277,14 @@ export function LabExamPage() {
     };
   }, [deadline, phase, runtimes, submit]);
 
+  if (loadingExam) {
+    return (
+      <div className={styles.page}>
+        <p className={styles.muted}>Loading lab exam…</p>
+      </div>
+    );
+  }
+
   if (exam === undefined) {
     return (
       <div className={styles.page}>
@@ -269,7 +309,6 @@ export function LabExamPage() {
   const runtime = runtimes[selected];
   const taskResults = runtimes.map((item) => ({
     runtime: item,
-    checks: taskChecks(item),
   }));
   const totalPages = Math.max(1, Math.ceil(taskResults.length / TASKS_PER_PAGE));
   const pageTasks = taskResults.slice(page * TASKS_PER_PAGE, (page + 1) * TASKS_PER_PAGE);
@@ -288,12 +327,14 @@ export function LabExamPage() {
   };
 
   const start = () => {
+    submittedRef.current = false;
     setDeadline(Date.now() + durationSeconds * 1000);
     setRemaining(durationSeconds);
     setPhase("running");
   };
 
   const retake = () => {
+    submittedRef.current = false;
     setRunKey((value) => value + 1);
     setDeadline(null);
     setSelected(0);
@@ -395,8 +436,10 @@ export function LabExamPage() {
                 key={runtime.task.id}
                 execute={execute}
                 follow={(input, write) => runtime.engine.followLogs(input, write)}
+                complete={(input, cursor) => completeInput(input, cursor, runtime.engine)}
               />
             </div>
+            <ManifestEditor key={runtime.task.id} engine={runtime.engine} onApply={execute} />
           </section>
         </div>
       ) : null}

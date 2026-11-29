@@ -1,4 +1,4 @@
-import { curriculumLessons, getLesson, type Lesson } from "@kubelab/content";
+import { curriculumLessons, getLesson, type Lesson } from "@kubelab/content/curriculum";
 import {
   type KubeConfigMap,
   type KubeDeployment,
@@ -20,12 +20,14 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { ClusterMap } from "../components/ClusterMap";
 import { ClusterScene } from "../components/ClusterScene";
+import { ManifestEditor } from "../components/ManifestEditor";
 import { Terminal } from "../components/Terminal";
 import { type CheckResult, evaluateChecks } from "../lib/checks";
 import { type ChangeScene, captureSnapshot, snapshotChanged } from "../lib/cluster-snapshot";
 import { guardLessonCommand } from "../lib/lesson-guard";
 import { nextLessonId } from "../lib/progress";
 import { useProgress } from "../lib/progress-context";
+import { completeInput } from "../lib/tab-complete";
 import styles from "./lesson.module.scss";
 
 function checkpointStatus(checks: CheckResult[]): string {
@@ -167,9 +169,10 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
   }, [lesson]);
 
   const interactive = lesson.checks.some((check) => check.type !== "quiz");
+  const editedAnswersRef = useRef(false);
 
   useEffect(() => {
-    if (savedAnswers !== undefined) {
+    if (!editedAnswersRef.current && savedAnswers !== undefined) {
       setAnswers(savedAnswers);
     }
   }, [savedAnswers]);
@@ -275,6 +278,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
   }, [allPassed, completed, completeLesson, lesson.id, lesson.xp]);
 
   const chooseAnswer = (quizId: string, index: number) => {
+    editedAnswersRef.current = true;
     const next = { ...answers, [quizId]: index };
     setAnswers(next);
     void saveAnswers(lesson.id, next);
@@ -400,7 +404,12 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
                   }}
                 />
               </div>
-              <Terminal execute={execute} follow={followLogs} />
+              <Terminal
+                execute={execute}
+                follow={followLogs}
+                complete={(input, cursor) => completeInput(input, cursor, engine)}
+              />
+              <ManifestEditor key={lesson.id} engine={engine} onApply={execute} />
               <p className={styles.hint}>
                 Simulated cluster · {lesson.scenario.nodes.length} node · commands never leave your
                 browser.

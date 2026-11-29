@@ -70,6 +70,7 @@ describe("certification readiness", () => {
           questionUnits: ["containers"],
         }),
       ],
+      exam,
     );
 
     expect(readiness.score).toBe(100);
@@ -114,6 +115,7 @@ describe("certification readiness", () => {
           lessonIds: [],
         }),
       ],
+      exam,
     );
 
     expect(readiness.domains[0]?.evidence).toBe(0.5);
@@ -155,6 +157,7 @@ describe("certification readiness", () => {
           lessonIds: [],
         }),
       ],
+      exam,
     );
 
     expect(readiness.domains[0]?.evidence).toBe(1);

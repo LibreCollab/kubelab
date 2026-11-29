@@ -74,7 +74,7 @@ function PodRow({ pods }: { pods: Pod[] }) {
       <AnimatePresence initial={false} mode="popLayout">
         {pods.slice(0, 8).map((pod) => (
           <motion.span
-            key={pod.metadata.name}
+            key={`${pod.metadata.namespace}/${pod.metadata.name}`}
             layout
             className={styles.pod}
             data-state={podState(pod)}
@@ -128,7 +128,15 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
   const initialIngresses = new Set(initial.ingresses.map((ingress) => objectName(ingress)));
   const initialConfigMaps = new Set(initial.configMaps.map((configMap) => objectName(configMap)));
   const initialSecrets = new Set(initial.secrets.map((secret) => objectName(secret)));
-  const standalonePods = frame.pods.filter((pod) => pod.metadata.labels.deployment === undefined);
+  const deploymentKeys = new Set(
+    frame.deployments.map(
+      (deployment) => `${deployment.metadata.namespace}/${deployment.metadata.name}`,
+    ),
+  );
+  const standalonePods = frame.pods.filter((pod) => {
+    const owner = pod.metadata.labels.deployment;
+    return owner === undefined || !deploymentKeys.has(`${pod.metadata.namespace}/${owner}`);
+  });
   const hasResources =
     frame.deployments.length > 0 ||
     standalonePods.length > 0 ||

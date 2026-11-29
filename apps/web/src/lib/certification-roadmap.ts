@@ -1,9 +1,9 @@
 import {
   type CertificationDomain,
   certificationDomains,
-  type ExamQuestion,
-  getCertificationExam,
-} from "@kubelab/content";
+  getCertificationExamMeta,
+} from "@kubelab/content/curriculum";
+import type { CertificationExam, ExamQuestion } from "@kubelab/content/exams";
 
 import type { ExamAttempt, LabExamAttempt } from "./certification";
 import type { ProgressMap } from "./progress";
@@ -109,13 +109,17 @@ export function calculateReadiness(
   domains: CertificationDomain[] = certificationDomains.filter(
     (domain) => domain.trackId === trackId,
   ),
+  exam?: CertificationExam,
 ): CertificationReadiness {
-  const exam = getCertificationExam(trackId);
-  const format = exam?.format ?? "knowledge";
+  const examMeta = exam ?? getCertificationExamMeta(trackId);
+  const format = examMeta?.format ?? "knowledge";
   const questions = new Map(
-    (exam?.questionPool.length === 0 ? exam.questions : (exam?.questionPool ?? [])).map(
-      (question) => [question.id, question] as const,
-    ),
+    (exam === undefined
+      ? []
+      : exam.questionPool.length === 0
+        ? exam.questions
+        : exam.questionPool
+    ).map((question) => [question.id, question] as const),
   );
   const recentKnowledge = knowledgeAttempts
     .filter((attempt) => attempt.trackId === trackId)
@@ -193,7 +197,7 @@ export function calculateReadiness(
       label: `Continue ${focus.domain.title}`,
       lessonId: focus.nextLessonId,
     };
-  } else if (exam !== undefined) {
+  } else if (examMeta !== undefined) {
     nextAction = {
       type: "exam",
       label: format === "hands-on" ? "Start hands-on exam" : "Start knowledge exam",
@@ -241,7 +245,6 @@ export async function latestReadinessSnapshots(
   return progressDb.readinessSnapshots
     .where("trackId")
     .equals(trackId)
-    .reverse()
     .sortBy("createdAt")
     .then((rows) => rows.slice(-limit));
 }

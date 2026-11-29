@@ -1,4 +1,4 @@
-import type { Lesson } from "@kubelab/content";
+import type { Lesson } from "@kubelab/content/curriculum";
 
 export type LessonStatus = "in_progress" | "completed";
 

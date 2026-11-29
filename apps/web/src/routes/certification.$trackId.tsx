@@ -1,4 +1,9 @@
-import { certificationDomains, getCertificationExam, getLesson } from "@kubelab/content";
+import {
+  certificationDomains,
+  getCertificationExamMeta,
+  getLesson,
+} from "@kubelab/content/curriculum";
+import { type CertificationExam, loadCertificationExam } from "@kubelab/content/exams";
 import { Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
@@ -20,44 +25,69 @@ import styles from "./certification.module.scss";
 
 export function CertificationRoadmapPage() {
   const { trackId } = useParams({ from: "/certification/$trackId" });
-  const exam = getCertificationExam(trackId);
+  return <CertificationRoadmapView key={trackId} trackId={trackId} />;
+}
+
+function CertificationRoadmapView({ trackId }: { trackId: string }) {
+  const examMeta = getCertificationExamMeta(trackId);
+  const [loadedExam, setLoadedExam] = useState<CertificationExam | undefined>(undefined);
   const { rows, loading } = useProgress();
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
   const [labAttempts, setLabAttempts] = useState<LabExamAttempt[]>([]);
   const [snapshots, setSnapshots] = useState<ReadinessSnapshot[]>([]);
-  const [loadingEvidence, setLoadingEvidence] = useState(true);
+  const [loadedTrackId, setLoadedTrackId] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setLoadedTrackId(null);
     void Promise.all([
-      latestExamAttempts(),
-      latestLabExamAttempts(),
+      latestExamAttempts(trackId),
+      latestLabExamAttempts(trackId),
       latestReadinessSnapshots(trackId),
-    ])
-      .then(([knowledge, labs, history]) => {
-        setAttempts(knowledge);
-        setLabAttempts(labs);
-        setSnapshots(history);
-      })
-      .finally(() => setLoadingEvidence(false));
-  }, [trackId]);
+      examMeta?.format === "knowledge"
+        ? loadCertificationExam(trackId)
+        : Promise.resolve(undefined),
+    ]).then(([knowledge, labs, history, fullExam]) => {
+      if (!active) {
+        return;
+      }
+      setAttempts(knowledge);
+      setLabAttempts(labs);
+      setSnapshots(history);
+      setLoadedExam(fullExam);
+      setLoadedTrackId(trackId);
+    });
+    return () => {
+      active = false;
+    };
+  }, [examMeta?.format, trackId]);
 
+  const exam = examMeta;
   const domains = useMemo(
     () => certificationDomains.filter((domain) => domain.trackId === trackId),
     [trackId],
   );
   const readiness = useMemo(
-    () => calculateReadiness(trackId, rows, attempts, labAttempts, domains),
-    [attempts, domains, labAttempts, rows, trackId],
+    () => calculateReadiness(trackId, rows, attempts, labAttempts, domains, loadedExam),
+    [attempts, domains, labAttempts, loadedExam, rows, trackId],
   );
 
   useEffect(() => {
-    if (loading || loadingEvidence || exam === undefined) {
+    if (loading || loadedTrackId !== trackId || exam === undefined) {
       return;
     }
+    let active = true;
     void saveReadinessSnapshot(trackId, dateKey(), readiness.score)
       .then(() => latestReadinessSnapshots(trackId))
-      .then(setSnapshots);
-  }, [exam, loading, loadingEvidence, readiness.score, trackId]);
+      .then((nextSnapshots) => {
+        if (active) {
+          setSnapshots(nextSnapshots);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [exam, loadedTrackId, loading, readiness.score, trackId]);
 
   if (exam === undefined) {
     return (

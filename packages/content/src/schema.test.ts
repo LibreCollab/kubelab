@@ -76,6 +76,12 @@ describe("content", () => {
           domain.taskIds.every((id) => poolIds.has(id) || taskIds.has(id)),
           `${domain.id}: ${domain.taskIds.filter((id) => !poolIds.has(id) && !taskIds.has(id)).join(", ")}`,
         ).toBe(true);
+        if (track.format === "hands-on") {
+          expect(
+            domain.taskIds.length,
+            `${domain.id} should map at least 5 hands-on tasks`,
+          ).toBeGreaterThanOrEqual(5);
+        }
       }
     }
     for (const track of certificationTracks) {

@@ -1,4 +1,4 @@
-import type { LessonCheck } from "@kubelab/content";
+import type { LessonCheck } from "@kubelab/content/curriculum";
 import { parseKubectl } from "@kubelab/sim";
 
 export type LessonGuardResult = { ok: true } | { ok: false; error: string };

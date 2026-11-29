@@ -54,11 +54,20 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("knowledge-questions")) {
-            return "knowledge";
+          if (id.includes("knowledge-questions/kcna")) {
+            return "exam-kcna";
           }
-          if (id.includes("@kubelab/content")) {
-            return "content";
+          if (id.includes("knowledge-questions/kcsa")) {
+            return "exam-kcsa";
+          }
+          if (id.includes("certification-tasks/cka.")) {
+            return "tasks-cka";
+          }
+          if (id.includes("certification-tasks/ckad.")) {
+            return "tasks-ckad";
+          }
+          if (id.includes("certification-tasks/cks.")) {
+            return "tasks-cks";
           }
           if (
             id.includes("/react/") ||

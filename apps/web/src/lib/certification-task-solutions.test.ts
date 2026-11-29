@@ -99,7 +99,7 @@ describe("certification task pools", () => {
         return;
       }
 
-      expect(exam.taskPool).toHaveLength(30);
+      expect(exam.taskPool.length).toBeGreaterThanOrEqual(30);
       expect(exam.taskPool.length).toBeGreaterThan(exam.taskCount);
       const capstones = exam.taskPool.filter((task) => task.id.includes("capstone"));
       expect(capstones).toHaveLength(5);

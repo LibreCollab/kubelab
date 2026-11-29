@@ -12,7 +12,7 @@ type Config struct {
 func Load() Config {
 	port := 8080
 	if raw := os.Getenv("PORT"); raw != "" {
-		if parsed, err := strconv.Atoi(raw); err == nil {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed >= 1 && parsed <= 65535 {
 			port = parsed
 		}
 	}

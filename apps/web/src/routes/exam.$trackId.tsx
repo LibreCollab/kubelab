@@ -2,11 +2,11 @@ import {
   type CertificationExam,
   type ExamQuestion,
   examQuestionsForRun,
-  getCertificationExam,
-} from "@kubelab/content";
+  loadCertificationExam,
+} from "@kubelab/content/exams";
 import { Button, cx } from "@kubelab/ui";
 import { Link, useParams } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { type ExamResult, gradeExam, saveExamAttempt } from "../lib/certification";
 import styles from "./certification.module.scss";
@@ -77,7 +77,12 @@ function ExamRunner({
   const totalPages = Math.max(1, Math.ceil(exam.questions.length / PAGE_SIZE));
   const pageQuestions = exam.questions.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
-  const submit = useCallback(() => onFinish(answers), [answers, onFinish]);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
+
+  const submit = useCallback(() => onFinishRef.current(answersRef.current), []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -249,16 +254,58 @@ function ExamReview({
 
 export function ExamPage() {
   const { trackId } = useParams({ from: "/exam/$trackId" });
-  const exam = getCertificationExam(trackId);
+  return <ExamSession key={trackId} trackId={trackId} />;
+}
+
+function ExamSession({ trackId }: { trackId: string }) {
+  const [exam, setExam] = useState<CertificationExam | undefined>(undefined);
+  const [loadingExam, setLoadingExam] = useState(true);
   const [phase, setPhase] = useState<ExamPhase>("intro");
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<ExamResult | null>(null);
   const [runKey, setRunKey] = useState(0);
+  const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingExam(true);
+    void loadCertificationExam(trackId)
+      .then((loaded) => {
+        if (active) {
+          setExam(loaded);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingExam(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [trackId]);
+
   const sessionExam = useMemo(
     () =>
       exam === undefined ? undefined : { ...exam, questions: examQuestionsForRun(exam, runKey) },
     [exam, runKey],
   );
+
+  if (loadingExam) {
+    return (
+      <div className={styles.page}>
+        <p className={styles.muted}>Loading exam…</p>
+      </div>
+    );
+  }
 
   if (exam === undefined) {
     return (
@@ -279,11 +326,22 @@ export function ExamPage() {
       lessonTitle: question.lessonTitle,
     }));
   const finish = async (nextAnswers: Record<string, number>) => {
-    const graded = gradeExam(activeExam, nextAnswers);
-    await saveExamAttempt(activeExam, nextAnswers, graded).catch(() => undefined);
-    setAnswers(nextAnswers);
-    setResult(graded);
-    setPhase("review");
+    if (submittingRef.current) {
+      return;
+    }
+    submittingRef.current = true;
+    try {
+      const graded = gradeExam(activeExam, nextAnswers);
+      await saveExamAttempt(activeExam, nextAnswers, graded).catch(() => undefined);
+      if (!mountedRef.current) {
+        return;
+      }
+      setAnswers(nextAnswers);
+      setResult(graded);
+      setPhase("review");
+    } finally {
+      submittingRef.current = false;
+    }
   };
 
   const retake = () => {

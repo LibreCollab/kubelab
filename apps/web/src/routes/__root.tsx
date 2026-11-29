@@ -30,6 +30,9 @@ export function RootLayout() {
           <Link to="/practice" activeProps={{ className: "is-active" }}>
             Practice
           </Link>
+          <Link to="/sandbox" activeProps={{ className: "is-active" }}>
+            Sandbox
+          </Link>
           <span className="badge badge-muted">pre-alpha</span>
         </nav>
       </header>

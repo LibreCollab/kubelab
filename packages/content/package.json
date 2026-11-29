@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./curriculum": "./src/lessons-index.ts",
+    "./exams": "./src/exam-loaders.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

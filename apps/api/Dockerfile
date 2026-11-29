@@ -19,6 +19,7 @@ WORKDIR /src
 COPY apps/api/go.* ./
 RUN go mod download
 COPY apps/api ./
+RUN rm -f ./internal/web/dist/.gitkeep
 COPY --from=web /src/apps/web/dist ./internal/web/dist
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/kubelab ./cmd/api
 

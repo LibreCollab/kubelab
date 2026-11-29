@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -36,19 +37,38 @@ func Handler() http.Handler {
 			name = "index.html"
 		}
 
+		if hasHiddenSegment(name) {
+			http.NotFound(w, r)
+			return
+		}
+
 		if info, statErr := fs.Stat(dist, name); statErr == nil && !info.IsDir() {
 			w.Header().Set("Cache-Control", cacheControl(name))
 			files.ServeHTTP(w, r)
 			return
 		}
 
-		if indexErr == nil {
-			writeHTML(w, indexHTML)
+		if strings.HasPrefix(name, "assets/") {
+			http.NotFound(w, r)
 			return
 		}
 
-		writeHTML(w, fallback)
+		if indexErr == nil {
+			writeHTML(w, r.Method, indexHTML)
+			return
+		}
+
+		writeHTML(w, r.Method, fallback)
 	})
+}
+
+func hasHiddenSegment(name string) bool {
+	for _, segment := range strings.Split(name, "/") {
+		if strings.HasPrefix(segment, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 func cacheControl(name string) string {
@@ -58,8 +78,13 @@ func cacheControl(name string) string {
 	return "no-cache"
 }
 
-func writeHTML(w http.ResponseWriter, body []byte) {
+func writeHTML(w http.ResponseWriter, method string, body []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	if method == http.MethodHead {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	_, _ = w.Write(body)
 }

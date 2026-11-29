@@ -29,6 +29,7 @@ interface ProgressContextValue {
   startLesson: (lessonId: string) => Promise<void>;
   saveAnswers: (lessonId: string, answers: Record<string, number>) => Promise<void>;
   completeLesson: (lessonId: string, xp: number) => Promise<void>;
+  refresh: () => Promise<void>;
   reset: () => Promise<void>;
 }
 
@@ -99,7 +100,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         const row: LessonProgress = {
           lessonId,
           status: existing?.status ?? "in_progress",
-          answers,
+          answers: { ...existing?.answers, ...answers },
           xp: existing?.xp ?? 0,
           ...(existing?.completedAt === undefined ? {} : { completedAt: existing.completedAt }),
           updatedAt: Date.now(),
@@ -182,9 +183,20 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       startLesson,
       saveAnswers,
       completeLesson,
+      refresh,
       reset,
     }),
-    [rows, activityDates, loading, lastLessonId, startLesson, saveAnswers, completeLesson, reset],
+    [
+      rows,
+      activityDates,
+      loading,
+      lastLessonId,
+      startLesson,
+      saveAnswers,
+      completeLesson,
+      refresh,
+      reset,
+    ],
   );
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;

@@ -1,5 +1,4 @@
-import type { ExamQuestion } from "@kubelab/content";
-import { examQuestionsById } from "@kubelab/content";
+import { type ExamQuestion, loadExamQuestionsById } from "@kubelab/content/exams";
 import { Button, cx } from "@kubelab/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -31,11 +30,16 @@ export function PracticePage() {
   const [labAttempts, setLabAttempts] = useState<LabExamAttempt[]>([]);
 
   useEffect(() => {
-    void Promise.all([dueReviewCards(), latestExamAttempts(), latestLabExamAttempts()])
-      .then(([cards, recent, labs]) => {
+    void Promise.all([
+      dueReviewCards(),
+      latestExamAttempts(),
+      latestLabExamAttempts(),
+      loadExamQuestionsById(),
+    ])
+      .then(([cards, recent, labs, questionsById]) => {
         setItems(
           cards.flatMap((card) => {
-            const question = examQuestionsById.get(card.questionId);
+            const question = questionsById.get(card.questionId);
             return question === undefined ? [] : [{ card, question }];
           }),
         );

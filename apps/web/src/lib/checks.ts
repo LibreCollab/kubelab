@@ -1,4 +1,4 @@
-import type { LessonCheck } from "@kubelab/content";
+import type { LessonCheck } from "@kubelab/content/curriculum";
 import {
   filterPods,
   type KubeConfigMap,
@@ -125,11 +125,7 @@ export function evaluateCheck(check: LessonCheck, context: CheckContext): CheckR
         candidate.metadata.namespace === check.namespace && candidate.metadata.name === check.name,
     );
     const resolved = context.commands.some((command) => {
-      if (
-        command.verb !== "exec" ||
-        command.namespace !== check.namespace ||
-        (check.pod !== undefined && command.name !== check.pod)
-      ) {
+      if (command.verb !== "exec" || (check.pod !== undefined && command.name !== check.pod)) {
         return false;
       }
       if (command.command !== "nslookup" && command.command !== "getent") {

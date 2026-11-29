@@ -127,7 +127,12 @@ simulator to kind or k3d.
   Pods, Service endpoint selection, Ingress → Service routing, and ConfigMap /
   Secret wiring.
 - Readline-style terminal editing: paste, insert at cursor, backspace/delete,
-  Home/End, arrow keys, Ctrl/Alt word navigation, Ctrl+A/E/U/K/W, and ↑/↓ history.
+  Home/End, arrow keys, Ctrl/Alt word navigation, Ctrl+A/E/U/K/W, ↑/↓ history,
+  and `Tab` autocompletion for `kubectl` verbs, resources, live object names,
+  and `-f` manifest files.
+- Inline YAML manifest editor in interactive lessons, hands-on lab exams, and
+  the unguided `/sandbox` playground (with preset cluster templates: empty,
+  multi-tier web app, broken Service/DNS, and CrashLoopBackOff).
 - Checkpoints stay pending on wrong values (name, labels, image, phase). Guided
   lessons also reject a `kubectl run` that does not match the required pod
   name/namespace/labels/image, or a workload command aimed at the wrong target,
@@ -136,7 +141,8 @@ simulator to kind or k3d.
 - The terminal stays sticky beside the theory on desktop while the lesson scrolls,
   with a live next-check / remaining-count strip and quiz cards.
 - Local progress in IndexedDB (Dexie): completion, XP, streaks, saved quiz
-  answers, linear unlock rules, continue/next navigation, and reset.
+  answers, linear unlock rules, continue/next navigation, versioned JSON
+  export/import backup, and reset.
 - Terminal UI, dynamic roadmap with per-lesson completion/current/locked states,
   every unit and certification track, and quiz cards for knowledge checks.
 - Playwright E2E covering landing, quizzes, terminal checkpoints, workloads,

@@ -341,6 +341,17 @@
   transition: width var(--duration-normal) var(--ease-out);
 }
 
+.backupStatus {
+  margin: 0;
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.backupStatusError {
+  color: var(--color-danger, #ff6b81);
+}
+
 .section {
   display: flex;
   flex-direction: column;

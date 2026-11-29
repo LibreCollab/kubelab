@@ -157,7 +157,10 @@ export function ClusterMap({
       if (first === undefined || last === undefined) {
         return;
       }
-      if (event.shiftKey && document.activeElement === first) {
+      if (!dialog?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -432,11 +435,7 @@ export function ClusterMap({
                                 <strong>standalone</strong>
                               </div>
                               <span className={styles.count}>
-                                {
-                                  standalonePods.filter((pod) => pod.status.phase === "Running")
-                                    .length
-                                }
-                                /{standalonePods.length}
+                                {standalonePods.filter(isPodReady).length}/{standalonePods.length}
                               </span>
                             </div>
                             <PodChips pods={standalonePods} />

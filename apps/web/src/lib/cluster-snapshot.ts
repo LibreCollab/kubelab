@@ -1,13 +1,14 @@
-import type {
-  KubeConfigMap,
-  KubeDeployment,
-  KubeIngress,
-  KubeNode,
-  KubeReplicaSet,
-  KubeSecret,
-  KubeService,
-  Pod,
-  SimEngine,
+import {
+  isPodReady,
+  type KubeConfigMap,
+  type KubeDeployment,
+  type KubeIngress,
+  type KubeNode,
+  type KubeReplicaSet,
+  type KubeSecret,
+  type KubeService,
+  type Pod,
+  type SimEngine,
 } from "@kubelab/sim";
 
 export interface ClusterSnapshot {
@@ -49,6 +50,7 @@ function signature(snapshot: ClusterSnapshot): string {
       pod.metadata.name,
       pod.status.phase,
       pod.spec.nodeName,
+      isPodReady(pod),
     ]),
     deployments: snapshot.deployments.map((deployment) => [
       deployment.metadata.namespace,

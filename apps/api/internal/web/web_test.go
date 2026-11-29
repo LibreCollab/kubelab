@@ -33,3 +33,22 @@ func TestRejectsNonReadMethods(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusMethodNotAllowed, response.Code)
 	}
 }
+
+func TestReturnsNotFoundForMissingAssetsAndDotfiles(t *testing.T) {
+	for _, target := range []string{"/assets/missing-chunk.js", "/.gitkeep"} {
+		response := serve(http.MethodGet, target)
+		if response.Code != http.StatusNotFound {
+			t.Fatalf("expected 404 for %s, got %d", target, response.Code)
+		}
+	}
+}
+
+func TestHeadOnClientRouteOmitsBody(t *testing.T) {
+	response := serve(http.MethodHead, "/lesson/pods-101")
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", response.Code)
+	}
+	if response.Body.Len() != 0 {
+		t.Fatalf("expected empty body for HEAD, got %d bytes", response.Body.Len())
+	}
+}

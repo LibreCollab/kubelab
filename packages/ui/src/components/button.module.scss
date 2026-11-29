@@ -16,7 +16,7 @@
     border-color var(--duration-fast) var(--ease-out);
 }
 
-.button:active {
+.button:active:not(:disabled) {
   transform: translateY(2px);
 }
 
@@ -39,6 +39,7 @@
 
 .primary:active:not(:disabled) {
   box-shadow: 0 1px 0 var(--color-accent-strong);
+  transform: translateY(2px);
 }
 
 .secondary {

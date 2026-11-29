@@ -25,6 +25,11 @@ export class LineEditor {
     this.#cursor = value.length;
   }
 
+  set(value: string, cursor = value.length): void {
+    this.#value = value;
+    this.#cursor = Math.max(0, Math.min(cursor, value.length));
+  }
+
   insert(fragment: string): void {
     if (fragment.length === 0) {
       return;

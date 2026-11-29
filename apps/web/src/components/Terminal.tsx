@@ -5,11 +5,13 @@ import { useEffect, useRef } from "react";
 
 import { CommandHistory } from "../lib/command-history";
 import { LineEditor } from "../lib/line-editor";
+import type { CompletionResult } from "../lib/tab-complete";
 import styles from "./terminal.module.scss";
 
 export interface TerminalProps {
   execute: (input: string) => string;
   follow?: (input: string, write: (line: string) => void) => (() => void) | undefined;
+  complete?: (input: string, cursor: number) => CompletionResult;
   prompt?: string;
 }
 
@@ -34,14 +36,21 @@ function plainOutput(text: string): string {
   return output;
 }
 
-export function Terminal({ execute, follow, prompt = "kubelab@cluster:~$" }: TerminalProps) {
+export function Terminal({
+  execute,
+  follow,
+  complete,
+  prompt = "kubelab@cluster:~$",
+}: TerminalProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const executeRef = useRef(execute);
   const followRef = useRef(follow);
+  const completeRef = useRef(complete);
   const promptRef = useRef(prompt);
 
   executeRef.current = execute;
   followRef.current = follow;
+  completeRef.current = complete;
   promptRef.current = prompt;
 
   useEffect(() => {
@@ -198,6 +207,19 @@ export function Terminal({ execute, follow, prompt = "kubelab@cluster:~$" }: Ter
         return;
       }
 
+      if (data === "\t") {
+        const result = completeRef.current?.(editor.value, editor.cursor);
+        if (result !== undefined) {
+          editor.set(result.value, result.cursor);
+          if (result.candidates.length > 1) {
+            terminal.write("\r\n");
+            terminal.writeln(plainOutput(result.candidates.join("  ")));
+          }
+          render();
+        }
+        return;
+      }
+
       if (data === "\x7f" || data === "\b") {
         editor.backspace();
         render();
@@ -277,14 +299,15 @@ export function Terminal({ execute, follow, prompt = "kubelab@cluster:~$" }: Ter
         return;
       }
 
-      if (data.startsWith("\x1b[200~")) {
-        const close = "\x1b[201~";
-        const pasted = data.slice("\x1b[200~".length);
-        insert(pasted.endsWith(close) ? pasted.slice(0, -close.length) : pasted);
+      if (data.includes("\x1b[200~") || data.includes("\x1b[201~")) {
+        const cleaned = data.replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "");
+        if (cleaned.length > 0) {
+          insert(cleaned);
+        }
         return;
       }
 
-      if (data === "\x1b[201~" || data.startsWith("\x1b")) {
+      if (data.startsWith("\x1b")) {
         return;
       }
 
@@ -302,6 +325,7 @@ export function Terminal({ execute, follow, prompt = "kubelab@cluster:~$" }: Ter
       observer.disconnect();
       dataSubscription.dispose();
       terminal.dispose();
+      container.replaceChildren();
     };
   }, []);
 

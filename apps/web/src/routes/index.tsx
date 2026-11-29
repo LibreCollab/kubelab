@@ -4,12 +4,14 @@ import {
   type Lesson,
   lessons,
   units,
-} from "@kubelab/content";
+} from "@kubelab/content/curriculum";
 import { Button, cx } from "@kubelab/ui";
 import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "motion/react";
+import { type ChangeEvent, useRef, useState } from "react";
 
 import { buildLessonAccess, currentLessonId, type LessonAccess } from "../lib/progress";
+import { exportProgressBackup, importProgressBackup } from "../lib/progress-backup";
 import { useProgress } from "../lib/progress-context";
 import styles from "./index.module.scss";
 
@@ -85,7 +87,9 @@ function LessonRows({
 
 export function HomePage() {
   const reduceMotion = useReducedMotion();
-  const { rows, loading, xp, streak, completed, reset, lastLessonId } = useProgress();
+  const { rows, loading, xp, streak, completed, refresh, reset, lastLessonId } = useProgress();
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [backupMessage, setBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
   const access = buildLessonAccess(curriculumLessons, rows);
   const currentId = currentLessonId(curriculumLessons, rows);
   const current = currentId ? lessons.find((lesson) => lesson.id === currentId) : undefined;
@@ -97,7 +101,52 @@ export function HomePage() {
 
   const handleReset = () => {
     if (window.confirm("Reset all local progress, XP, and streaks?")) {
+      setBackupMessage(null);
       void reset();
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const backup = await exportProgressBackup();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `kubelab-progress-${backup.exportedAt.slice(0, 10)}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setBackupMessage({
+        text: `Exported backup (${backup.lessons.length} lessons).`,
+        error: false,
+      });
+    } catch (error) {
+      setBackupMessage({
+        text: error instanceof Error ? error.message : "Could not export backup.",
+        error: true,
+      });
+    }
+  };
+
+  const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file === undefined) {
+      return;
+    }
+    try {
+      const text = await file.text();
+      const backup = await importProgressBackup(text);
+      await refresh();
+      setBackupMessage({
+        text: `Restored backup (${backup.lessons.length} lessons).`,
+        error: false,
+      });
+    } catch (error) {
+      setBackupMessage({
+        text: error instanceof Error ? error.message : "Could not import backup.",
+        error: true,
+      });
     }
   };
 
@@ -193,11 +242,45 @@ export function HomePage() {
             ) : (
               <span className={styles.progressCopy}>All lessons complete</span>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="export-progress"
+              onClick={() => void handleExport()}
+            >
+              Export JSON
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="import-progress-trigger"
+              onClick={() => importInputRef.current?.click()}
+            >
+              Import JSON
+            </Button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className={styles.srOnly}
+              aria-label="Import progress backup JSON"
+              data-testid="import-progress-input"
+              onChange={(event) => void handleImport(event)}
+            />
             <Button variant="ghost" size="sm" onClick={handleReset}>
               Reset progress
             </Button>
           </div>
         </div>
+        {backupMessage !== null ? (
+          <p
+            className={cx(styles.backupStatus, backupMessage.error && styles.backupStatusError)}
+            role="status"
+            data-testid="backup-status"
+          >
+            {backupMessage.text}
+          </p>
+        ) : null}
         <div className={styles.progressBar} aria-hidden="true">
           <span className={styles.progressBarFill} style={{ width: `${progressPercent}%` }} />
         </div>

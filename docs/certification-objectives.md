@@ -31,8 +31,8 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 | Cluster architecture, installation and configuration | 25% | 7 | 5 |
 | Workloads and scheduling | 15% | 13 | 11 |
 | Services and networking | 20% | 7 | 8 |
-| Storage | 10% | 3 | 4 |
-| Troubleshooting | 30% | 8 | 5 |
+| Storage | 10% | 3 | 5 |
+| Troubleshooting | 30% | 8 | 9 |
 
 ## CKAD
 
@@ -40,7 +40,7 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 | --- | ---: | ---: | ---: |
 | Application design and build | 20% | 6 | 12 |
 | Application deployment | 20% | 6 | 9 |
-| Application observability and maintenance | 15% | 5 | 4 |
+| Application observability and maintenance | 15% | 5 | 7 |
 | Application environment, configuration and security | 25% | 6 | 7 |
 | Services and networking | 20% | 6 | 5 |
 
@@ -48,7 +48,7 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 
 | Domain | Weight | Lessons | Tasks |
 | --- | ---: | ---: | ---: |
-| Cluster setup | 10% | 5 | 1 |
+| Cluster setup | 10% | 5 | 5 |
 | Cluster hardening | 15% | 4 | 10 |
 | System hardening | 15% | 5 | 11 |
 | Minimize microservice vulnerabilities | 20% | 3 | 6 |
@@ -66,6 +66,7 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 ## Review rules
 
 - Every certification domain must map to at least one lesson or task.
+- Every hands-on certification domain (CKA, CKAD, CKS) must map at least 5 solvable hands-on tasks.
 - Domain weights must sum to 100 per track.
 - Lesson and task references must resolve to known content.
 - Hands-on exam pools must contain only tasks from that certification.
