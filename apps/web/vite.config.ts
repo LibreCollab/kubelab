@@ -67,16 +67,23 @@ function pwaPrecache(): Plugin {
       } catch {
         return;
       }
-      const manifest = buildPrecacheManifest(collectFiles(outDir));
-      const updated = source
-        .replace(
-          'const CACHE_NAME = "kubelab-static-dev";',
-          `const CACHE_NAME = ${JSON.stringify(manifest.cacheName)};`,
-        )
-        .replace(
-          'const CORE_ASSETS = ["/", "/index.html", "/favicon.svg", "/manifest.webmanifest"];',
-          `const CORE_ASSETS = ${JSON.stringify(manifest.urls)};`,
+      const cachePlaceholder = 'const CACHE_NAME = "kubelab-static-dev";';
+      const assetsPlaceholder =
+        'const CORE_ASSETS = ["/", "/index.html", "/favicon.svg", "/manifest.webmanifest"];';
+      if (!source.includes(cachePlaceholder) || !source.includes(assetsPlaceholder)) {
+        throw new Error(
+          "pwaPrecache: expected CACHE_NAME and CORE_ASSETS placeholders in public/sw.js",
         );
+      }
+      const manifest = buildPrecacheManifest(
+        collectFiles(outDir).map((relPath) => ({
+          path: relPath,
+          content: readFileSync(join(outDir, relPath)),
+        })),
+      );
+      const updated = source
+        .replace(cachePlaceholder, `const CACHE_NAME = ${JSON.stringify(manifest.cacheName)};`)
+        .replace(assetsPlaceholder, `const CORE_ASSETS = ${JSON.stringify(manifest.urls)};`);
       writeFileSync(swPath, updated, "utf8");
     },
   };

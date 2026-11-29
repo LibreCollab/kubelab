@@ -197,6 +197,9 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
   }
 
   const normalized = normalizeResource(resource);
+  if (normalized === "all" && name !== undefined) {
+    return { error: "cannot specify a resource name with multiple resource types" };
+  }
   const allResources =
     normalized === "all"
       ? [

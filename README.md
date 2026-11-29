@@ -118,7 +118,7 @@ simulator to kind or k3d.
 - Real-format certification modes: KCNA/KCSA draw 60-question, 90-minute exams
   from 100-question domain-weighted banks with balanced answer positions and
   per-attempt rotation;
-  CKA/CKAD/CKS use 15-task, 120-minute hands-on exams from 30-task pools with
+  CKA/CKAD/CKS use 15-task, 120-minute hands-on exams from 33–39-task pools with
   capstone incidents, randomized selection, scoring, weak-domain review,
   history, and spaced repetition.
 - Per-certification roadmaps map official domains to lessons and labs, with

@@ -548,6 +548,7 @@ export interface ScenarioNode {
   memory?: string;
   labels?: Record<string, string>;
   taints?: NodeTaint[];
+  unschedulable?: boolean;
 }
 
 export interface Scenario {

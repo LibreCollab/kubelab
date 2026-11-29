@@ -165,4 +165,69 @@ describe("cluster-admin CLI parity and drills", () => {
     );
     expect(engine.execute("crictl logs missing").ok).toBe(false);
   });
+
+  it("handles nested jsonpath ranges/brackets/quotes, multi-pod PDB drain budget, taint value removal, describeNode, crictl empty target, and inspect allowlist", () => {
+    const engine = createAdminEngine();
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "Pod",
+          metadata: { name: "app-1", labels: { app: "app" } },
+          spec: { nodeName: "worker-1", containers: [{ name: "app", image: "nginx:1.27" }] },
+          status: { phase: "Running", conditions: [{ type: "Ready", status: "True" }] },
+        },
+        {
+          kind: "Pod",
+          metadata: { name: "app-2", labels: { app: "app" } },
+          spec: { nodeName: "worker-1", containers: [{ name: "app", image: "busybox" }] },
+          status: { phase: "Running", conditions: [{ type: "Ready", status: "True" }] },
+        },
+        {
+          kind: "PodDisruptionBudget",
+          metadata: { name: "app-pdb" },
+          spec: { minAvailable: 1, selector: { app: "app" } },
+          status: { currentHealthy: 2, desiredHealthy: 1, disruptionsAllowed: 1 },
+        },
+      ],
+    });
+
+    const nested = engine.execute(
+      `kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{"}"}{range .spec.containers[*]}{.image}{end}{"\\n"}{end}'`,
+    );
+    expect(nested.ok).toBe(true);
+    expect(nested.output).toContain("app-1}nginx:1.27\n");
+    expect(nested.output).toContain("app-2}busybox\n");
+
+    const filtered = engine.execute(
+      `kubectl get pods -o jsonpath='{.items[?(@.spec.containers[0].image=="nginx:1.27")].metadata.name}'`,
+    );
+    expect(filtered.ok).toBe(true);
+    expect(filtered.output).toBe("app-1");
+
+    expect(engine.execute("kubectl get all app-1").ok).toBe(false);
+    const emptyJp = engine.execute("kubectl get svc,ing -o jsonpath='{.items[*].metadata.name}'");
+    expect(emptyJp.ok).toBe(true);
+    expect(emptyJp.output).toBe("");
+
+    const pdbBlocked = engine.execute("kubectl drain worker-1 --ignore-daemonsets");
+    expect(pdbBlocked.ok).toBe(false);
+    expect(pdbBlocked.output).toContain("disruption budget");
+    expect(engine.store.get<Pod>("Pod", "app-1")).toBeDefined();
+    expect(engine.store.get<Pod>("Pod", "app-2")).toBeDefined();
+
+    const desc = engine.execute("kubectl describe node worker-1").output;
+    expect(desc).toContain("Unschedulable:      true");
+    expect(desc).toContain("Kubelet Version:    v1.30.4");
+
+    expect(engine.execute("kubectl taint nodes worker-2 env=prod:NoSchedule").ok).toBe(true);
+    expect(engine.execute("kubectl taint nodes worker-2 env=wrong:NoSchedule-").ok).toBe(false);
+    expect(engine.execute("kubectl taint nodes worker-2 env=prod:NoSchedule-").ok).toBe(true);
+
+    expect(engine.execute('crictl logs ""').ok).toBe(false);
+    expect(engine.execute("kubeadm version --output=short").ok).toBe(true);
+    expect(engine.inspect("crictl ps").ok).toBe(true);
+    expect(engine.inspect("kubeadm version").ok).toBe(true);
+    expect(engine.inspect("kubeadm upgrade plan").ok).toBe(true);
+  });
 });

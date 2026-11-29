@@ -1496,18 +1496,32 @@ export function executeDrain(
 
   const evictable = nodePods.filter((pod) => pod.metadata.labels.daemonset === undefined);
   const pdbs = ctx.store.list<KubePodDisruptionBudget>("PodDisruptionBudget");
+  const remainingBudget = new Map<string, number>();
+  for (const pdb of pdbs) {
+    remainingBudget.set(
+      `${pdb.metadata.namespace}/${pdb.metadata.name}`,
+      pdb.status.disruptionsAllowed,
+    );
+  }
   for (const pod of evictable) {
-    for (const pdb of pdbs) {
-      if (
+    if (!isPodReady(pod)) {
+      continue;
+    }
+    const matchingPdbs = pdbs.filter(
+      (pdb) =>
         pdb.metadata.namespace === pod.metadata.namespace &&
-        matchesLabels(pod.metadata.labels, pdb.spec.selector) &&
-        pdb.status.disruptionsAllowed <= 0
-      ) {
+        matchesLabels(pod.metadata.labels, pdb.spec.selector),
+    );
+    for (const pdb of matchingPdbs) {
+      const key = `${pdb.metadata.namespace}/${pdb.metadata.name}`;
+      const allowed = remainingBudget.get(key) ?? 0;
+      if (allowed <= 0) {
         return {
           ok: false,
           output: `error when evicting pods/"${pod.metadata.name}" -n "${pod.metadata.namespace}": Cannot evict pod as it would violate the pod's disruption budget (${pdb.metadata.name}).`,
         };
       }
+      remainingBudget.set(key, allowed - 1);
     }
   }
 
@@ -1532,12 +1546,21 @@ export function executeTaint(
   const existing = [...(node.spec?.taints ?? [])];
   if (command.remove) {
     const filtered = existing.filter(
-      (taint) => !(taint.key === command.key && taint.effect === command.effect),
+      (taint) =>
+        !(
+          taint.key === command.key &&
+          taint.effect === command.effect &&
+          (command.value === undefined || taint.value === command.value)
+        ),
     );
     if (filtered.length === existing.length) {
+      const label =
+        command.value === undefined
+          ? `${command.key}:${command.effect}`
+          : `${command.key}=${command.value}:${command.effect}`;
       return {
         ok: false,
-        output: `error: taint "${command.key}:${command.effect}" not found`,
+        output: `error: taint "${label}" not found`,
       };
     }
     ctx.store.upsert({

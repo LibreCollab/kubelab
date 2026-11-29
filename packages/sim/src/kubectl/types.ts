@@ -203,6 +203,7 @@ export type ParsedCommand =
       verb: "crictl";
       action: "ps" | "logs" | "inspect";
       target?: string;
+      resolvedTarget?: string;
       all?: boolean;
     }
   | { verb: "help" };

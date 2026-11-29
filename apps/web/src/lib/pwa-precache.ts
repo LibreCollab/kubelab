@@ -10,31 +10,43 @@ const PRECACHE_EXTENSIONS = new Set([
   ".woff2",
 ]);
 
+export type PrecacheFileInput = string | { path: string; content: Buffer | string };
+
 export interface PrecacheManifest {
   cacheName: string;
   urls: string[];
 }
 
-export function buildPrecacheManifest(relativeFiles: string[]): PrecacheManifest {
-  const assetUrls = relativeFiles
-    .map((file) => file.replaceAll("\\", "/").replace(/^\/+/, ""))
-    .filter((file) => {
-      if (file.length === 0 || file === "sw.js" || file.endsWith(".map")) {
-        return false;
-      }
-      const dot = file.lastIndexOf(".");
-      if (dot === -1) {
-        return false;
-      }
-      return PRECACHE_EXTENSIONS.has(file.slice(dot).toLowerCase());
-    })
-    .map((file) => `/${file}`);
+export function buildPrecacheManifest(files: PrecacheFileInput[]): PrecacheManifest {
+  const entries = new Map<string, Buffer | string | undefined>();
 
-  const urls = Array.from(new Set(["/", ...assetUrls])).sort((a, b) => a.localeCompare(b));
-  const hash = createHash("sha256").update(urls.join("\n")).digest("hex").slice(0, 10);
+  for (const item of files) {
+    const rawPath = typeof item === "string" ? item : item.path;
+    const normalized = rawPath.replaceAll("\\", "/").replace(/^\/+/, "");
+    if (normalized.length === 0 || normalized === "sw.js" || normalized.endsWith(".map")) {
+      continue;
+    }
+    const dot = normalized.lastIndexOf(".");
+    if (dot === -1 || !PRECACHE_EXTENSIONS.has(normalized.slice(dot).toLowerCase())) {
+      continue;
+    }
+    entries.set(`/${normalized}`, typeof item === "string" ? undefined : item.content);
+  }
+
+  const urls = Array.from(new Set(["/", ...entries.keys()])).sort((a, b) => a.localeCompare(b));
+  const hasher = createHash("sha256");
+  for (const url of urls) {
+    hasher.update(url);
+    hasher.update("\0");
+    const content = entries.get(url);
+    if (content !== undefined) {
+      hasher.update(content);
+    }
+    hasher.update("\n");
+  }
 
   return {
-    cacheName: `kubelab-static-${hash}`,
+    cacheName: `kubelab-static-${hasher.digest("hex").slice(0, 10)}`,
     urls,
   };
 }

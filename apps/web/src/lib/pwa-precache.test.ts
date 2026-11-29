@@ -27,10 +27,21 @@ describe("buildPrecacheManifest", () => {
     ]);
   });
 
-  it("produces a deterministic cache name regardless of input order", () => {
-    const first = buildPrecacheManifest(["assets/a.js", "assets/b.css", "index.html"]);
-    const second = buildPrecacheManifest(["index.html", "assets/b.css", "assets/a.js"]);
+  it("produces a deterministic cache name regardless of input order and changes when content changes", () => {
+    const first = buildPrecacheManifest([
+      { path: "assets/a.js", content: "console.log(1)" },
+      { path: "index.html", content: "<html>v1</html>" },
+    ]);
+    const second = buildPrecacheManifest([
+      { path: "index.html", content: "<html>v1</html>" },
+      { path: "assets/a.js", content: "console.log(1)" },
+    ]);
+    const modified = buildPrecacheManifest([
+      { path: "index.html", content: "<html>v2</html>" },
+      { path: "assets/a.js", content: "console.log(1)" },
+    ]);
     expect(first.cacheName).toBe(second.cacheName);
+    expect(first.cacheName).not.toBe(modified.cacheName);
     expect(first.urls).toEqual(second.urls);
   });
 });

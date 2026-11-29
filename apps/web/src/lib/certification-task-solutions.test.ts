@@ -3,6 +3,7 @@ import {
   type KubeConfigMap,
   type KubeDeployment,
   type KubeIngress,
+  type KubeNode,
   type KubeSecret,
   type KubeService,
   type ParsedCommand,
@@ -89,7 +90,7 @@ function solutionCommand(
     if (raw.action === "snapshot-status") {
       return `etcdctl snapshot status ${file}`;
     }
-    return `etcdctl snapshot restore ${file} --data-dir=/var/lib/etcd-restored`;
+    return `etcdctl snapshot restore ${file} --data-dir=${String(raw.dataDir ?? "/var/lib/etcd-restored")}`;
   }
   if (check.verb === "kubeadm") {
     if (raw.action === "version") {
@@ -116,6 +117,7 @@ function solutionCommand(
 function context(engine: SimEngine): CheckContext {
   return {
     pods: engine.store.list<Pod>("Pod"),
+    nodes: engine.store.list<KubeNode>("Node"),
     deployments: engine.store.list<KubeDeployment>("Deployment"),
     services: engine.store.list<KubeService>("Service"),
     ingresses: engine.store.list<KubeIngress>("Ingress"),
@@ -177,6 +179,7 @@ describe("certification task solutions", () => {
                     ...(taint.value === undefined ? {} : { value: taint.value }),
                   })),
                 }),
+            ...(node.unschedulable === undefined ? {} : { unschedulable: node.unschedulable }),
           })),
           objects: task.scenario.objects,
           files: task.scenario.files,

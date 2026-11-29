@@ -204,15 +204,6 @@ function executeGetMulti(
       }
       collected.push(...resolved.objects);
     }
-    if (collected.length === 0) {
-      return noResources(ctx, command);
-    }
-    if (command.output === "yaml") {
-      return {
-        ok: true,
-        output: collected.map((object) => stringifyYaml(object).trimEnd()).join("\n---\n"),
-      };
-    }
     if (command.output === "jsonpath") {
       return {
         ok: true,
@@ -220,6 +211,15 @@ function executeGetMulti(
           { apiVersion: "v1", kind: "List", items: collected },
           command.jsonPath ?? "",
         ),
+      };
+    }
+    if (collected.length === 0) {
+      return noResources(ctx, command);
+    }
+    if (command.output === "yaml") {
+      return {
+        ok: true,
+        output: collected.map((object) => stringifyYaml(object).trimEnd()).join("\n---\n"),
       };
     }
     const { headers, rows } = evaluateCustomColumns(collected, command.customColumns ?? "");

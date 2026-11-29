@@ -7,6 +7,7 @@ import {
   type KubeConfigMap,
   type KubeDeployment,
   type KubeIngress,
+  type KubeNode,
   type KubeSecret,
   type KubeService,
   type Pod,
@@ -60,6 +61,7 @@ function taskChecks(runtime: TaskRuntime): CheckResult[] {
     ingresses: engine.store.list<KubeIngress>("Ingress"),
     configMaps: engine.store.list<KubeConfigMap>("ConfigMap"),
     secrets: engine.store.list<KubeSecret>("Secret"),
+    nodes: engine.store.list<KubeNode>("Node"),
     commands: engine.commands,
   });
 }
@@ -220,6 +222,7 @@ function LabExamSession({ trackId }: { trackId: string }) {
                   ...(taint.value === undefined ? {} : { value: taint.value }),
                 })),
               }),
+          ...(node.unschedulable === undefined ? {} : { unschedulable: node.unschedulable }),
         })),
         objects: task.scenario.objects,
         files: task.scenario.files,

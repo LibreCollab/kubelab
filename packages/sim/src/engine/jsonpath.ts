@@ -14,6 +14,35 @@ type PathStep =
   | { kind: "wildcard" }
   | { kind: "filter"; path: string; expected: string };
 
+function findMatchingBracket(path: string, openIndex: number): number {
+  let depth = 0;
+  let quote: "'" | '"' | undefined;
+  for (let index = openIndex; index < path.length; index += 1) {
+    const ch = path[index];
+    if (quote !== undefined) {
+      if (ch === "\\" && index + 1 < path.length) {
+        index += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === "[") {
+      depth += 1;
+    } else if (ch === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+  return -1;
+}
+
 function parsePathSteps(rawPath: string): PathStep[] {
   const path = rawPath.trim().replace(/^\$/, "");
   const steps: PathStep[] = [];
@@ -26,7 +55,7 @@ function parsePathSteps(rawPath: string): PathStep[] {
       continue;
     }
     if (char === "[") {
-      const close = path.indexOf("]", cursor);
+      const close = findMatchingBracket(path, cursor);
       if (close === -1) {
         break;
       }
@@ -134,6 +163,55 @@ function unescapeLiteral(raw: string): string {
     .replaceAll("\\'", "'");
 }
 
+function findClosingBrace(template: string, openIndex: number): number {
+  let quote: "'" | '"' | undefined;
+  for (let index = openIndex + 1; index < template.length; index += 1) {
+    const ch = template[index];
+    if (quote !== undefined) {
+      if (ch === "\\" && index + 1 < template.length) {
+        index += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === "}") {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function findMatchingEnd(template: string, startIndex: number): number {
+  let depth = 1;
+  let cursor = startIndex;
+  while (cursor < template.length) {
+    const open = template.indexOf("{", cursor);
+    if (open === -1) {
+      return -1;
+    }
+    const close = findClosingBrace(template, open);
+    if (close === -1) {
+      return -1;
+    }
+    const expr = template.slice(open + 1, close).trim();
+    if (expr.startsWith("range ")) {
+      depth += 1;
+    } else if (expr === "end") {
+      depth -= 1;
+      if (depth === 0) {
+        return open;
+      }
+    }
+    cursor = close + 1;
+  }
+  return -1;
+}
+
 function evalTemplate(data: unknown, template: string): string {
   let output = "";
   let cursor = 0;
@@ -145,7 +223,7 @@ function evalTemplate(data: unknown, template: string): string {
       break;
     }
     output += template.slice(cursor, open);
-    const close = template.indexOf("}", open);
+    const close = findClosingBrace(template, open);
     if (close === -1) {
       output += template.slice(open);
       break;
@@ -154,14 +232,14 @@ function evalTemplate(data: unknown, template: string): string {
     cursor = close + 1;
 
     if (expr.startsWith("range ")) {
-      const endTag = "{end}";
-      const endIndex = template.indexOf(endTag, cursor);
+      const endIndex = findMatchingEnd(template, cursor);
       if (endIndex === -1) {
         return output;
       }
+      const endClose = findClosingBrace(template, endIndex);
       const rangePath = expr.slice("range ".length).trim();
       const body = template.slice(cursor, endIndex);
-      cursor = endIndex + endTag.length;
+      cursor = endClose === -1 ? template.length : endClose + 1;
       const items = resolveJsonPath(data, rangePath);
       for (const item of items) {
         output += evalTemplate(item, body);

@@ -28,8 +28,8 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 
 | Domain | Weight | Lessons | Tasks |
 | --- | ---: | ---: | ---: |
-| Cluster architecture, installation and configuration | 25% | 7 | 5 |
-| Workloads and scheduling | 15% | 13 | 11 |
+| Cluster architecture, installation and configuration | 25% | 7 | 8 |
+| Workloads and scheduling | 15% | 13 | 12 |
 | Services and networking | 20% | 7 | 8 |
 | Storage | 10% | 3 | 5 |
 | Troubleshooting | 30% | 8 | 9 |
@@ -53,7 +53,7 @@ The machine-readable source is `packages/content/src/certification-roadmaps.ts`.
 | System hardening | 15% | 5 | 11 |
 | Minimize microservice vulnerabilities | 20% | 3 | 6 |
 | Supply chain security | 20% | 5 | 5 |
-| Monitoring, logging and runtime security | 20% | 4 | 6 |
+| Monitoring, logging and runtime security | 20% | 4 | 7 |
 
 ## Known gaps
 

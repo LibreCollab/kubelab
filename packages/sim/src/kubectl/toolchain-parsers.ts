@@ -261,7 +261,7 @@ export function parseKubeadm(tokens: string[]): ParsedCommand | ParseError {
     if (token === undefined) {
       continue;
     }
-    if (token === "-y" || token === "--yes" || token === "--short" || token === "-o=short") {
+    if (token === "-y" || token === "--yes" || token === "--short") {
       continue;
     }
     if (token === "-o" || token === "--output") {
@@ -270,6 +270,13 @@ export function parseKubeadm(tokens: string[]): ParsedCommand | ParseError {
         return { error: `flag needs an argument: ${token}` };
       }
       index += 1;
+      continue;
+    }
+    if (token.startsWith("-o=") || token.startsWith("--output=")) {
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
       continue;
     }
     if (token.startsWith("-")) {
@@ -327,7 +334,8 @@ export function parseCrictl(tokens: string[]): ParsedCommand | ParseError {
   if (
     (action === "logs" || action === "inspect") &&
     positional.length === 2 &&
-    positional[1] !== undefined
+    positional[1] !== undefined &&
+    positional[1].length > 0
   ) {
     return { verb: "crictl", action, target: positional[1] };
   }

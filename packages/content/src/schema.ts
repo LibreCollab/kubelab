@@ -74,6 +74,7 @@ export const commandCheckSchema = z.object({
   command: z.string().min(1).optional(),
   path: z.string().min(1).optional(),
   file: z.string().min(1).optional(),
+  dataDir: z.string().min(1).optional(),
   subjectVerb: z.string().min(1).optional(),
   subjectResource: z.string().min(1).optional(),
   as: z.string().min(1).optional(),
@@ -164,6 +165,13 @@ export const quizCheckSchema = z
     path: ["options"],
   });
 
+export const nodeCheckSchema = z.object({
+  type: z.literal("node"),
+  label: z.string().min(1),
+  name: z.string().min(1),
+  unschedulable: z.boolean().optional(),
+});
+
 export const checkSchema = z.discriminatedUnion("type", [
   podCheckSchema,
   commandCheckSchema,
@@ -174,6 +182,7 @@ export const checkSchema = z.discriminatedUnion("type", [
   envCheckSchema,
   dnsCheckSchema,
   ingressCheckSchema,
+  nodeCheckSchema,
   quizCheckSchema,
 ]);
 
@@ -283,6 +292,7 @@ export const lessonSpecSchema = z.object({
               }),
             )
             .optional(),
+          unschedulable: z.boolean().optional(),
         }),
       )
       .min(1),

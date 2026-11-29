@@ -178,6 +178,8 @@ function describeNode(
     output: [
       `Name:               ${node.metadata.name}`,
       `Labels:             ${formatLabels(node.metadata.labels)}`,
+      `Unschedulable:      ${node.spec?.unschedulable === true ? "true" : "false"}`,
+      `Kubelet Version:    ${node.spec?.version ?? "v1.30.4"}`,
       `Taints:             ${
         node.spec?.taints === undefined || node.spec.taints.length === 0
           ? "<none>"

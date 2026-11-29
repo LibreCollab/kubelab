@@ -10,7 +10,7 @@ import {
   lessons,
   units,
 } from "./index";
-import { lessonSpecSchema } from "./schema";
+import { checkSchema, lessonSpecSchema } from "./schema";
 
 describe("content", () => {
   it("loads the sample lesson with theory", () => {
@@ -95,6 +95,13 @@ describe("content", () => {
       }
       expect(new Set(exam.taskPool.map((task) => task.id)).size).toBe(exam.taskPool.length);
       expect(exam.taskPool.every((task) => task.lessonId === "certification")).toBe(true);
+      const validUnits = new Set(units.map((unit) => unit.id));
+      for (const task of exam.taskPool) {
+        expect(validUnits.has(task.unit), `${task.id} has unknown unit "${task.unit}"`).toBe(true);
+        for (const check of task.checks) {
+          expect(checkSchema.safeParse(check).success, `${task.id}: ${check.label}`).toBe(true);
+        }
+      }
     }
     expect(
       lessons

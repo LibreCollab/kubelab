@@ -1528,7 +1528,7 @@ spec:
   {
     id: "cka-etcd-backup-restore",
     title: "Cluster admin: etcd snapshot backup and restore",
-    unit: "control-plane",
+    unit: "architecture",
     instruction:
       "Save a simulated etcd snapshot to /tmp/etcd-backup.db, verify its status, and restore it to /var/lib/etcd-restored.",
     scenario: scenario({}, [pod("api", { app: "api" }, "10.244.0.51")]),
@@ -1553,13 +1553,14 @@ spec:
         verb: "etcdctl",
         action: "snapshot-restore",
         file: "/tmp/etcd-backup.db",
+        dataDir: "/var/lib/etcd-restored",
       },
     ],
   },
   {
     id: "cka-kubeadm-upgrade",
     title: "Cluster admin: kubeadm control-plane and node upgrade",
-    unit: "control-plane",
+    unit: "architecture",
     instruction:
       "Check the kubeadm upgrade plan, upgrade the control plane to v1.31.2, upgrade worker nodes, and verify node versions.",
     scenario: scenario(
@@ -1603,7 +1604,7 @@ spec:
     title: "Cluster admin: drain and uncordon a worker node",
     unit: "scheduling",
     instruction:
-      "Drain worker-1 for maintenance (ignoring DaemonSets), verify node status, then uncordon worker-1.",
+      "worker-1 is cordoned for maintenance but still runs workloads. Drain worker-1 (ignoring DaemonSets), verify node status, then uncordon worker-1.",
     scenario: scenario(
       {},
       [
@@ -1629,7 +1630,7 @@ spec:
         },
       ],
       [
-        { name: "worker-1", cpu: "4", memory: "8Gi" },
+        { name: "worker-1", cpu: "4", memory: "8Gi", unschedulable: true },
         { name: "worker-2", cpu: "4", memory: "8Gi" },
       ],
     ),
@@ -1647,12 +1648,18 @@ spec:
         verb: "uncordon",
         node: "worker-1",
       },
+      {
+        type: "node",
+        label: "worker-1 is schedulable",
+        name: "worker-1",
+        unschedulable: false,
+      },
     ],
   },
   {
     id: "cka-jsonpath-query",
     title: "Cluster admin: extract Pod metadata with JSONPath",
-    unit: "control-plane",
+    unit: "architecture",
     instruction:
       "Query the Pods list with -o jsonpath to extract Pod names/IPs and inspect nodes with custom columns or get.",
     scenario: scenario({}, [

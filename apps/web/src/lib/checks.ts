@@ -4,6 +4,7 @@ import {
   type KubeConfigMap,
   type KubeDeployment,
   type KubeIngress,
+  type KubeNode,
   type KubeSecret,
   type KubeService,
   type ParsedCommand,
@@ -14,6 +15,7 @@ import {
 export interface CheckContext {
   pods: Pod[];
   commands: readonly ParsedCommand[];
+  nodes?: KubeNode[];
   deployments?: KubeDeployment[];
   services?: KubeService[];
   ingresses?: KubeIngress[];
@@ -192,6 +194,15 @@ export function evaluateCheck(check: LessonCheck, context: CheckContext): CheckR
     };
   }
 
+  if (check.type === "node") {
+    const node = (context.nodes ?? []).find((candidate) => candidate.metadata.name === check.name);
+    const matches =
+      node !== undefined &&
+      (check.unschedulable === undefined ||
+        (node.spec?.unschedulable === true) === check.unschedulable);
+    return { label: check.label, pass: matches };
+  }
+
   if (check.type === "quiz") {
     return {
       label: check.label,
@@ -226,7 +237,10 @@ function matchesCommand(
   }
 
   if (check.resource !== undefined) {
-    if (!("resource" in command) || command.resource !== check.resource) {
+    const matchesPrimary = "resource" in command && command.resource === check.resource;
+    const matchesMulti =
+      "resources" in command && command.resources?.includes(check.resource) === true;
+    if (!matchesPrimary && !matchesMulti) {
       return false;
     }
   }
@@ -256,7 +270,15 @@ function matchesCommand(
   }
 
   if (check.target !== undefined) {
-    if (!("target" in command) || command.target !== check.target) {
+    const matchesRaw = "target" in command && command.target === check.target;
+    const matchesResolved = "resolvedTarget" in command && command.resolvedTarget === check.target;
+    if (!matchesRaw && !matchesResolved) {
+      return false;
+    }
+  }
+
+  if (check.dataDir !== undefined) {
+    if (!("dataDir" in command) || command.dataDir !== check.dataDir) {
       return false;
     }
   }

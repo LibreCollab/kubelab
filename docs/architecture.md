@@ -141,8 +141,8 @@ cluster state.
     Scheduler (filter: resources, nodeSelector, taints/tolerations → score:
     spread, least-allocated → bind); Kubelet (image pull, lifecycle, probes,
     restart backoff, OOM/eviction); Service/Endpoints (ClusterIP/NodePort) and
-    DNS (`svc.ns.svc.cluster.local`). Configurable `maxSurge`/`maxUnavailable`
-    math remains deferred.
+    DNS (`svc.ns.svc.cluster.local`), with configurable `maxSurge`/`maxUnavailable`
+    rolling-update math.
   - **Certification tracks**: PV/PVC + StorageClass, Job/CronJob, Ingress; later
     RBAC authorizer, NetworkPolicy, HPA.
 - **Event sourcing**: every command and controller action is an event → enables
@@ -194,9 +194,10 @@ over-engineering for v1):
 Checks run after each command and tick; hints stay in the lesson spec.
 
 Guided lessons (`strict: true`, the default) also run a **pre-execution guard**
-for `kubectl run`: a mismatched pod name, namespace, label, or image is rejected
-with the expected vs. actual value, and nothing is created. Non-run commands and
-lessons with `strict: false` keep real kubectl behavior.
+for `kubectl run` and targeted workload/ingress commands: a mismatched resource
+name, namespace, label, replica count, or image is rejected with the expected
+vs. actual value, and nothing is mutated. Lessons with `strict: false` keep
+unrestricted kubectl behavior.
 
 ## 6. Animation system
 
@@ -424,9 +425,9 @@ picker on small screens).
   expanded spaced repetition.
 - **Phase 2.5 (triggered)**: split observability onto its own host when the
   trigger fires.
-- **Phase 3**: expand the current task-based KCNA/KCSA/CKA lab exams into full
-  CKAD/CKS banks and longer randomized sessions; fault-injection labs; i18n
-  scaffolding.
+- **Phase 3**: expand randomized certification drills with fault-injection labs
+  and i18n scaffolding (KCNA/KCSA 60-question knowledge exams and full
+  CKA/CKAD/CKS 15-task hands-on exam banks are already shipped).
 - **Phase 4 (optional)**: BYO-cluster practice first (kind/k3d); vcluster sandbox
   only after demand is proven; leaderboards only if retention data asks.
 

@@ -122,19 +122,38 @@ function mutatesCluster(command: ParsedCommand): boolean {
   if ("dryRun" in command && command.dryRun === "client") {
     return false;
   }
-  if (command.verb === "run" || command.verb === "create" || command.verb === "expose") {
-    return true;
-  }
   if (
+    command.verb === "run" ||
+    command.verb === "create" ||
+    command.verb === "expose" ||
     command.verb === "scale" ||
     command.verb === "set" ||
     command.verb === "patch" ||
     command.verb === "delete" ||
-    command.verb === "apply"
+    command.verb === "apply" ||
+    command.verb === "cordon" ||
+    command.verb === "uncordon" ||
+    command.verb === "drain" ||
+    command.verb === "taint"
   ) {
     return true;
   }
-  return command.verb === "rollout" && command.action === "undo";
+  if (command.verb === "rollout" && command.action === "undo") {
+    return true;
+  }
+  if (
+    command.verb === "kubeadm" &&
+    (command.action === "upgrade-apply" || command.action === "upgrade-node")
+  ) {
+    return true;
+  }
+  if (
+    command.verb === "helm" &&
+    (command.action === "install" || command.action === "upgrade" || command.action === "rollback")
+  ) {
+    return true;
+  }
+  return command.verb === "argocd" && command.action === "sync";
 }
 
 function LessonPlayer({ lesson }: { lesson: Lesson }) {
@@ -224,6 +243,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
       ingresses: engine.store.list<KubeIngress>("Ingress"),
       configMaps: engine.store.list<KubeConfigMap>("ConfigMap"),
       secrets: engine.store.list<KubeSecret>("Secret"),
+      nodes: engine.store.list<KubeNode>("Node"),
       commands: engine.commands,
       answers,
     });

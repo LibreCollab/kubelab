@@ -133,7 +133,14 @@ export class SimEngine {
           resourceVersion: 0,
           creationTick: this.clock.tick,
         },
-        ...(node.taints === undefined ? {} : { spec: { taints: node.taints } }),
+        ...(node.taints === undefined && node.unschedulable === undefined
+          ? {}
+          : {
+              spec: {
+                ...(node.taints === undefined ? {} : { taints: node.taints }),
+                ...(node.unschedulable === undefined ? {} : { unschedulable: node.unschedulable }),
+              },
+            }),
         status: {
           ready: true,
           allocatable: {
@@ -156,7 +163,7 @@ export class SimEngine {
       return;
     }
 
-    const manifest = raw as Record<string, unknown>;
+    const manifest = structuredClone(raw) as Record<string, unknown>;
     const kind = manifest.kind;
     const metadata = manifest.metadata;
     if (typeof kind !== "string" || typeof metadata !== "object" || metadata === null) {
@@ -334,7 +341,11 @@ export class SimEngine {
       parsed.verb === "kustomize" ||
       (parsed.verb === "helm" &&
         (parsed.action === "list" || parsed.action === "status" || parsed.action === "history")) ||
-      (parsed.verb === "argocd" && (parsed.action === "list" || parsed.action === "get"));
+      (parsed.verb === "argocd" && (parsed.action === "list" || parsed.action === "get")) ||
+      parsed.verb === "crictl" ||
+      (parsed.verb === "etcdctl" && parsed.action === "snapshot-status") ||
+      (parsed.verb === "kubeadm" &&
+        (parsed.action === "version" || parsed.action === "upgrade-plan"));
     if (!readOnly) {
       return { ok: false, output: `error: inspect only supports read-only commands` };
     }

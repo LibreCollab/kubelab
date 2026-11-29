@@ -231,19 +231,25 @@ export function executeCrictl(
   }
 
   const target = command.target ?? "";
-  const match = containers.find(
-    (container) =>
-      container.id === target ||
-      container.id.startsWith(target) ||
-      container.name === target ||
-      container.pod.metadata.name === target,
-  );
+  if (target.length === 0) {
+    return {
+      ok: false,
+      output: 'FATA[0000] container "" not found',
+    };
+  }
+  const match =
+    containers.find((container) => container.id === target) ??
+    containers.find(
+      (container) => container.name === target || container.pod.metadata.name === target,
+    ) ??
+    containers.find((container) => container.id.startsWith(target));
   if (match === undefined) {
     return {
       ok: false,
       output: `FATA[0000] container "${target}" not found`,
     };
   }
+  command.resolvedTarget = match.pod.metadata.name;
 
   if (command.action === "logs") {
     return {

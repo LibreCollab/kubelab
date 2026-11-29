@@ -45,6 +45,13 @@ export function captureSnapshot(engine: SimEngine): ClusterSnapshot {
 
 function signature(snapshot: ClusterSnapshot): string {
   return JSON.stringify({
+    nodes: snapshot.nodes.map((node) => [
+      node.metadata.name,
+      node.status.ready,
+      node.spec?.unschedulable === true,
+      node.spec?.version,
+      node.spec?.taints,
+    ]),
     pods: snapshot.pods.map((pod) => [
       pod.metadata.namespace,
       pod.metadata.name,
