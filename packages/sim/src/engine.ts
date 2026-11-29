@@ -5,11 +5,14 @@ import {
   executeCreateConfigMap,
   executeCreateDeployment,
   executeCreateIngress,
+  executeCreateJob,
   executeCreateSecret,
   executeDelete,
+  executeEdit,
   executeExec,
   executeExpose,
   executeLogs,
+  executePatch,
   executeRollout,
   executeRun,
   executeScale,
@@ -303,6 +306,9 @@ export class SimEngine {
         if (parsed.resource === "secrets") {
           return executeCreateSecret(this.#ctx, parsed);
         }
+        if (parsed.resource === "jobs") {
+          return executeCreateJob(this.#ctx, parsed);
+        }
         return executeCreateDeployment(this.#ctx, parsed);
       case "top":
         return executeTop(this.#ctx, parsed);
@@ -330,6 +336,10 @@ export class SimEngine {
           : executeSetImage(this.#ctx, parsed);
       case "rollout":
         return executeRollout(this.#ctx, parsed);
+      case "patch":
+        return executePatch(this.#ctx, parsed);
+      case "edit":
+        return executeEdit(this.#ctx, parsed);
       case "delete":
         return executeDelete(this.#ctx, parsed);
       case "describe":

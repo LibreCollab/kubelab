@@ -18,6 +18,8 @@ export type ParsedCommand =
       name: string;
       image: string;
       labels: Record<string, string>;
+      dryRun?: "client";
+      output?: "yaml";
       namespace: string;
     }
   | {
@@ -26,6 +28,17 @@ export type ParsedCommand =
       name: string;
       image: string;
       replicas: number;
+      dryRun?: "client";
+      output?: "yaml";
+      namespace: string;
+    }
+  | {
+      verb: "create";
+      resource: "jobs";
+      name: string;
+      fromCronJob: string;
+      dryRun?: "client";
+      output?: "yaml";
       namespace: string;
     }
   | {
@@ -34,6 +47,8 @@ export type ParsedCommand =
       name: string;
       rule: IngressRule;
       ingressClassName?: string;
+      dryRun?: "client";
+      output?: "yaml";
       namespace: string;
     }
   | {
@@ -41,6 +56,8 @@ export type ParsedCommand =
       resource: "configmaps";
       name: string;
       data: Record<string, string>;
+      dryRun?: "client";
+      output?: "yaml";
       namespace: string;
     }
   | {
@@ -48,6 +65,8 @@ export type ParsedCommand =
       resource: "secrets";
       name: string;
       data: Record<string, string>;
+      dryRun?: "client";
+      output?: "yaml";
       namespace: string;
     }
   | {
@@ -113,6 +132,7 @@ export type ParsedCommand =
       subjectVerb: string;
       subjectResource: string;
       as?: string;
+      asGroups?: string[];
       namespace: string;
     }
   | {
@@ -139,6 +159,15 @@ export type ParsedCommand =
     }
   | { verb: "delete"; resource: string; name: string; namespace: string }
   | { verb: "describe"; resource: string; name: string; namespace: string }
+  | { verb: "edit"; resource: string; name: string; namespace: string }
+  | {
+      verb: "patch";
+      resource: string;
+      name: string;
+      patch: string;
+      patchType: "strategic" | "merge" | "json";
+      namespace: string;
+    }
   | { verb: "help" };
 
 export interface ParseError {

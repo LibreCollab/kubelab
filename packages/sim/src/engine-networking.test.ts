@@ -435,4 +435,65 @@ spec:
     expect(listed.output).toContain("shop.example.com");
     expect(listed.output).toContain("80");
   });
+
+  it("enforces NetworkPolicy egress port 53 rules on DNS lookups", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "Pod",
+          metadata: { name: "client", labels: { app: "client" } },
+          spec: { nodeName: "node-1", containers: [{ name: "client", image: "busybox" }] },
+          status: {
+            phase: "Running",
+            podIP: "10.244.0.10",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+        {
+          kind: "Service",
+          metadata: { name: "web" },
+          spec: {
+            type: "ClusterIP",
+            selector: { app: "web" },
+            ports: [{ port: 80, targetPort: 80 }],
+            clusterIP: "10.96.0.25",
+          },
+        },
+        {
+          kind: "NetworkPolicy",
+          metadata: { name: "deny-all-egress" },
+          spec: {
+            podSelector: { app: "client" },
+            policyTypes: ["Egress"],
+            egress: [],
+          },
+        },
+      ],
+    });
+
+    const denied = engine.execute("kubectl exec client -- nslookup web");
+    expect(denied.ok).toBe(false);
+    expect(denied.output).toContain("port 53");
+
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "NetworkPolicy",
+          metadata: { name: "allow-dns-egress" },
+          spec: {
+            podSelector: { app: "client" },
+            policyTypes: ["Egress"],
+            egress: [{ ports: [{ port: 53, protocol: "UDP" }] }],
+          },
+        },
+      ],
+    });
+
+    const allowed = engine.execute("kubectl exec client -- nslookup web");
+    expect(allowed.ok).toBe(true);
+    expect(allowed.output).toContain("10.96.0.25");
+  });
 });

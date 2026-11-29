@@ -11,11 +11,62 @@ import {
 } from "./lexer";
 import { MAX_REPLICAS, type ParsedCommand, type ParseError } from "./types";
 
+interface DryRunOutputFlags {
+  dryRun?: "client";
+  output?: "yaml";
+}
+
+function consumeDryRunOrOutput(
+  tokens: string[],
+  index: number,
+  state: DryRunOutputFlags,
+): { matched: true; advance: number } | { matched: false } | ParseError {
+  const token = tokens[index];
+  if (token === undefined) {
+    return { matched: false };
+  }
+  if (token === "--dry-run" || token.startsWith("--dry-run=")) {
+    const value =
+      token === "--dry-run" ? flagArgument(tokens, index) : token.slice("--dry-run=".length);
+    if (value === undefined || value.length === 0) {
+      return { error: "flag needs an argument: --dry-run" };
+    }
+    if (value !== "client") {
+      return {
+        error: `unsupported --dry-run value "${value}" (only --dry-run=client is simulated)`,
+      };
+    }
+    state.dryRun = "client";
+    return { matched: true, advance: token === "--dry-run" ? 1 : 0 };
+  }
+  if (
+    token === "-o" ||
+    token === "--output" ||
+    token.startsWith("-o=") ||
+    token.startsWith("--output=")
+  ) {
+    const value =
+      token === "-o" || token === "--output"
+        ? flagArgument(tokens, index)
+        : token.slice(token.indexOf("=") + 1);
+    if (value === undefined || value.length === 0) {
+      return { error: `flag needs an argument: ${token.split("=")[0] ?? "-o"}` };
+    }
+    if (value !== "yaml") {
+      return { error: `unsupported output format "${value}" (use yaml)` };
+    }
+    state.output = "yaml";
+    return { matched: true, advance: token === "-o" || token === "--output" ? 1 : 0 };
+  }
+  return { matched: false };
+}
+
 export function parseRun(tokens: string[]): ParsedCommand | ParseError {
   let namespace = "default";
   let name: string | undefined;
   let image: string | undefined;
   const labels: Record<string, string> = {};
+  const flags: DryRunOutputFlags = {};
 
   for (let index = 2; index < tokens.length; index += 1) {
     const token = tokens[index];
@@ -81,6 +132,15 @@ export function parseRun(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
 
+    const extra = consumeDryRunOrOutput(tokens, index, flags);
+    if ("error" in extra) {
+      return extra;
+    }
+    if (extra.matched) {
+      index += extra.advance;
+      continue;
+    }
+
     if (token.startsWith("-")) {
       return unknownFlag(token);
     }
@@ -99,7 +159,15 @@ export function parseRun(tokens: string[]): ParsedCommand | ParseError {
     return { error: "run requires --image=<image>" };
   }
 
-  return { verb: "run", name, image, labels, namespace };
+  return {
+    verb: "run",
+    name,
+    image,
+    labels,
+    ...(flags.dryRun === undefined ? {} : { dryRun: flags.dryRun }),
+    ...(flags.output === undefined ? {} : { output: flags.output }),
+    namespace,
+  };
 }
 
 export function parseApply(tokens: string[]): ParsedCommand | ParseError {
@@ -174,6 +242,7 @@ export function parseCreate(tokens: string[]): ParsedCommand | ParseError {
   let namespace = "default";
   let image: string | undefined;
   let replicas = 1;
+  const flags: DryRunOutputFlags = {};
   const positional: string[] = [];
 
   for (let index = 2; index < tokens.length; index += 1) {
@@ -224,6 +293,15 @@ export function parseCreate(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
 
+    const extra = consumeDryRunOrOutput(tokens, index, flags);
+    if ("error" in extra) {
+      return extra;
+    }
+    if (extra.matched) {
+      index += extra.advance;
+      continue;
+    }
+
     if (token.startsWith("-")) {
       return unknownFlag(token);
     }
@@ -248,12 +326,22 @@ export function parseCreate(tokens: string[]): ParsedCommand | ParseError {
     return { error: "create deployment requires --image=<image>" };
   }
 
-  return { verb: "create", resource: "deployments", name, image, replicas, namespace };
+  return {
+    verb: "create",
+    resource: "deployments",
+    name,
+    image,
+    replicas,
+    ...(flags.dryRun === undefined ? {} : { dryRun: flags.dryRun }),
+    ...(flags.output === undefined ? {} : { output: flags.output }),
+    namespace,
+  };
 }
 
 export function parseCreateConfigMap(tokens: string[]): ParsedCommand | ParseError {
   let namespace = "default";
   const data: Record<string, string> = {};
+  const flags: DryRunOutputFlags = {};
   const positional: string[] = [];
 
   for (let index = 2; index < tokens.length; index += 1) {
@@ -293,6 +381,15 @@ export function parseCreateConfigMap(tokens: string[]): ParsedCommand | ParseErr
       if (token === "--from-literal") {
         index += 1;
       }
+      continue;
+    }
+
+    const extra = consumeDryRunOrOutput(tokens, index, flags);
+    if ("error" in extra) {
+      return extra;
+    }
+    if (extra.matched) {
+      index += extra.advance;
       continue;
     }
 
@@ -315,12 +412,21 @@ export function parseCreateConfigMap(tokens: string[]): ParsedCommand | ParseErr
     return { error: "create configmap requires at least one --from-literal" };
   }
 
-  return { verb: "create", resource: "configmaps", name, data, namespace };
+  return {
+    verb: "create",
+    resource: "configmaps",
+    name,
+    data,
+    ...(flags.dryRun === undefined ? {} : { dryRun: flags.dryRun }),
+    ...(flags.output === undefined ? {} : { output: flags.output }),
+    namespace,
+  };
 }
 
 export function parseCreateSecret(tokens: string[]): ParsedCommand | ParseError {
   let namespace = "default";
   const data: Record<string, string> = {};
+  const flags: DryRunOutputFlags = {};
   const positional: string[] = [];
 
   for (let index = 2; index < tokens.length; index += 1) {
@@ -360,6 +466,15 @@ export function parseCreateSecret(tokens: string[]): ParsedCommand | ParseError 
       if (token === "--from-literal") {
         index += 1;
       }
+      continue;
+    }
+
+    const extra = consumeDryRunOrOutput(tokens, index, flags);
+    if ("error" in extra) {
+      return extra;
+    }
+    if (extra.matched) {
+      index += extra.advance;
       continue;
     }
 
@@ -386,7 +501,15 @@ export function parseCreateSecret(tokens: string[]): ParsedCommand | ParseError 
     return { error: "create secret requires at least one --from-literal" };
   }
 
-  return { verb: "create", resource: "secrets", name, data, namespace };
+  return {
+    verb: "create",
+    resource: "secrets",
+    name,
+    data,
+    ...(flags.dryRun === undefined ? {} : { dryRun: flags.dryRun }),
+    ...(flags.output === undefined ? {} : { output: flags.output }),
+    namespace,
+  };
 }
 
 function parseIngressRule(raw: string): IngressRule | ParseError {
@@ -427,6 +550,7 @@ export function parseCreateIngress(tokens: string[]): ParsedCommand | ParseError
   let namespace = "default";
   let ingressClassName: string | undefined;
   let rule: IngressRule | undefined;
+  const flags: DryRunOutputFlags = {};
   const positional: string[] = [];
 
   for (let index = 2; index < tokens.length; index += 1) {
@@ -491,6 +615,15 @@ export function parseCreateIngress(tokens: string[]): ParsedCommand | ParseError
       continue;
     }
 
+    const extra = consumeDryRunOrOutput(tokens, index, flags);
+    if ("error" in extra) {
+      return extra;
+    }
+    if (extra.matched) {
+      index += extra.advance;
+      continue;
+    }
+
     if (token.startsWith("-")) {
       return unknownFlag(token);
     }
@@ -516,6 +649,85 @@ export function parseCreateIngress(tokens: string[]): ParsedCommand | ParseError
     name,
     rule,
     ...(ingressClassName === undefined ? {} : { ingressClassName }),
+    ...(flags.dryRun === undefined ? {} : { dryRun: flags.dryRun }),
+    ...(flags.output === undefined ? {} : { output: flags.output }),
+    namespace,
+  };
+}
+
+export function parseCreateJob(tokens: string[]): ParsedCommand | ParseError {
+  let namespace = "default";
+  let fromCronJob: string | undefined;
+  const flags: DryRunOutputFlags = {};
+  const positional: string[] = [];
+
+  for (let index = 2; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) {
+      continue;
+    }
+    if (token === "-n" || token === "--namespace") {
+      const value = flagArgument(tokens, index);
+      if (value === undefined) {
+        return { error: `flag needs an argument: ${token}` };
+      }
+      namespace = value;
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
+      continue;
+    }
+    if (token === "--from" || token.startsWith("--from=")) {
+      const value =
+        token === "--from" ? flagArgument(tokens, index) : token.slice("--from=".length);
+      if (
+        value === undefined ||
+        !value.startsWith("cronjob/") ||
+        value.length <= "cronjob/".length
+      ) {
+        return { error: "create job requires --from=cronjob/<name>" };
+      }
+      fromCronJob = value.slice("cronjob/".length);
+      if (token === "--from") {
+        index += 1;
+      }
+      continue;
+    }
+    const extra = consumeDryRunOrOutput(tokens, index, flags);
+    if ("error" in extra) {
+      return extra;
+    }
+    if (extra.matched) {
+      index += extra.advance;
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return unknownFlag(token);
+    }
+    positional.push(token);
+  }
+
+  const name = positional[1];
+  if (name === undefined || positional.length > 2) {
+    return { error: "create job requires <name> --from=cronjob/<cronjob>" };
+  }
+  if (fromCronJob === undefined) {
+    return { error: "create job requires --from=cronjob/<cronjob>" };
+  }
+
+  return {
+    verb: "create",
+    resource: "jobs",
+    name,
+    fromCronJob,
+    ...(flags.dryRun === undefined ? {} : { dryRun: flags.dryRun }),
+    ...(flags.output === undefined ? {} : { output: flags.output }),
     namespace,
   };
 }
@@ -878,6 +1090,93 @@ export function parseRollout(tokens: string[]): ParsedCommand | ParseError {
     action,
     resource: "deployments",
     name: target.name,
+    namespace,
+  };
+}
+
+export function parsePatch(tokens: string[]): ParsedCommand | ParseError {
+  let namespace = "default";
+  let patch: string | undefined;
+  let patchType: "strategic" | "merge" | "json" = "strategic";
+  const positional: string[] = [];
+
+  for (let index = 2; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) {
+      continue;
+    }
+    if (token === "-n" || token === "--namespace") {
+      const value = flagArgument(tokens, index);
+      if (value === undefined) {
+        return { error: `flag needs an argument: ${token}` };
+      }
+      namespace = value;
+      index += 1;
+      continue;
+    }
+    if (token.startsWith("-n=") || token.startsWith("--namespace=")) {
+      const value = token.slice(token.indexOf("=") + 1);
+      if (value.length === 0) {
+        return { error: `flag needs an argument: ${token.slice(0, token.indexOf("="))}` };
+      }
+      namespace = value;
+      continue;
+    }
+    if (
+      token === "-p" ||
+      token === "--patch" ||
+      token.startsWith("-p=") ||
+      token.startsWith("--patch=")
+    ) {
+      const value =
+        token === "-p" || token === "--patch"
+          ? tokens[index + 1]
+          : token.slice(token.indexOf("=") + 1);
+      if (value === undefined || value.length === 0) {
+        return { error: "flag needs an argument: --patch" };
+      }
+      patch = value;
+      if (token === "-p" || token === "--patch") {
+        index += 1;
+      }
+      continue;
+    }
+    if (token === "--type" || token.startsWith("--type=")) {
+      const value =
+        token === "--type" ? flagArgument(tokens, index) : token.slice("--type=".length);
+      if (value !== "strategic" && value !== "merge" && value !== "json") {
+        return { error: `unsupported --type "${value ?? ""}" (use strategic, merge, or json)` };
+      }
+      patchType = value;
+      if (token === "--type") {
+        index += 1;
+      }
+      continue;
+    }
+    if (token.startsWith("-")) {
+      return unknownFlag(token);
+    }
+    positional.push(token);
+  }
+
+  const targetArguments = positional[0]?.includes("/") ? 1 : 2;
+  if (positional.length > targetArguments) {
+    return { error: "patch accepts a resource and name" };
+  }
+  const target = splitTarget(positional);
+  if ("error" in target) {
+    return target;
+  }
+  if (patch === undefined) {
+    return { error: "patch requires -p/--patch <payload>" };
+  }
+
+  return {
+    verb: "patch",
+    resource: normalizeResource(target.resource),
+    name: target.name,
+    patch,
+    patchType,
     namespace,
   };
 }

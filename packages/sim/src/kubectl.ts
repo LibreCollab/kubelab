@@ -14,8 +14,10 @@ import {
   parseCreate,
   parseCreateConfigMap,
   parseCreateIngress,
+  parseCreateJob,
   parseCreateSecret,
   parseExpose,
+  parsePatch,
   parseRollout,
   parseRun,
   parseScale,
@@ -76,7 +78,11 @@ export function parseKubectl(input: string): ParsedCommand | ParseError {
           token === "--rule" ||
           token === "--class" ||
           token === "--image" ||
-          token === "--replicas"
+          token === "--replicas" ||
+          token === "--from" ||
+          token === "--dry-run" ||
+          token === "-o" ||
+          token === "--output"
         ) {
           index += 1;
           continue;
@@ -97,6 +103,9 @@ export function parseKubectl(input: string): ParsedCommand | ParseError {
         }
         if (normalized === "secrets") {
           return parseCreateSecret(tokens);
+        }
+        if (normalized === "jobs") {
+          return parseCreateJob(tokens);
         }
       }
       return parseCreate(tokens);
@@ -121,8 +130,11 @@ export function parseKubectl(input: string): ParsedCommand | ParseError {
       return parseSet(tokens);
     case "rollout":
       return parseRollout(tokens);
+    case "patch":
+      return parsePatch(tokens);
     case "delete":
     case "describe":
+    case "edit":
       return parseTarget(tokens, verb);
     default:
       return { error: `unknown command "${verb}" for "kubectl" - try "kubectl help"` };

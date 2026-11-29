@@ -955,4 +955,87 @@ spec:
     expect(envOut.output).toContain("APP_ENV=override");
     expect(engine.execute("kubectl exec app -- printenv API_KEY").output).toBe("topsecret");
   });
+
+  it("supports --dry-run=client -o yaml without mutating the store", () => {
+    const engine = createEngine();
+    const dryPod = engine.execute("kubectl run web --image=nginx --dry-run=client -o yaml");
+    expect(dryPod.ok).toBe(true);
+    expect(dryPod.output).toContain("kind: Pod");
+    expect(dryPod.output).toContain("image: nginx");
+    expect(engine.store.get<Pod>("Pod", "web")).toBeUndefined();
+
+    const dryDeploy = engine.execute(
+      "kubectl create deployment api --image=nginx --replicas=3 --dry-run=client -o yaml",
+    );
+    expect(dryDeploy.ok).toBe(true);
+    expect(dryDeploy.output).toContain("kind: Deployment");
+    expect(dryDeploy.output).toContain("replicas: 3");
+    expect(engine.store.get<KubeDeployment>("Deployment", "api")).toBeUndefined();
+
+    const badDryRun = engine.execute("kubectl run web --image=nginx --dry-run=server -o yaml");
+    expect(badDryRun.ok).toBe(false);
+  });
+
+  it("stages live YAML via kubectl edit and applies JSON and strategic patches", () => {
+    const engine = createEngine();
+    expect(engine.execute("kubectl create deployment web --image=nginx:1.25 --replicas=2").ok).toBe(
+      true,
+    );
+
+    const edited = engine.execute("kubectl edit deployment/web");
+    expect(edited.ok).toBe(true);
+    expect(edited.editTarget?.filename).toBe("deployment-web.yaml");
+    expect(engine.readFile("deployment-web.yaml")).toContain("image: nginx:1.25");
+    expect(engine.execute("kubectl edit pod/missing").ok).toBe(false);
+
+    const jsonPatched = engine.execute(
+      `kubectl patch deployment web --type=json -p '[{"op":"replace","path":"/spec/template/containers/0/image","value":"nginx:1.27"}]'`,
+    );
+    expect(jsonPatched.ok).toBe(true);
+    expect(
+      engine.store.get<KubeDeployment>("Deployment", "web")?.spec.template.containers[0]?.image,
+    ).toBe("nginx:1.27");
+
+    const mergePatched = engine.execute(
+      `kubectl patch deployment/web -p '{"spec":{"replicas":4}}'`,
+    );
+    expect(mergePatched.ok).toBe(true);
+    expect(engine.store.get<KubeDeployment>("Deployment", "web")?.spec.replicas).toBe(4);
+
+    expect(engine.execute("kubectl patch deployment web --type=json -p 'not-json'").ok).toBe(false);
+  });
+
+  it("creates a one-off Job from a CronJob via --from=cronjob", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "CronJob",
+          metadata: { name: "nightly" },
+          spec: {
+            schedule: "0 2 * * *",
+            jobTemplate: {
+              spec: {
+                completions: 1,
+                parallelism: 1,
+                template: {
+                  labels: { job: "nightly" },
+                  containers: [{ name: "backup", image: "busybox" }],
+                },
+              },
+            },
+          },
+          status: {},
+        },
+      ],
+    });
+
+    expect(engine.execute("kubectl create job manual-run --from=cronjob/nightly").ok).toBe(true);
+    expect(engine.execute("kubectl create job bad --from=cronjob/missing").ok).toBe(false);
+    engine.step();
+    engine.step();
+    engine.step();
+    expect(engine.execute("kubectl get job manual-run").output).toContain("1/1");
+  });
 });

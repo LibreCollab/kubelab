@@ -376,4 +376,32 @@ subjects:
       engine.execute("kubectl auth can-i get pods -n dev --as=system:serviceaccount:ci:bot").output,
     ).toBe("no");
   });
+
+  it("evaluates --as-group bindings in kubectl auth can-i", () => {
+    const engine = createEngine();
+    engine.seed({
+      nodes: [],
+      objects: [
+        {
+          kind: "Role",
+          metadata: { name: "pod-viewer" },
+          rules: [{ apiGroups: [""], resources: ["pods"], verbs: ["get", "list"] }],
+        },
+        {
+          kind: "RoleBinding",
+          metadata: { name: "devs-view" },
+          roleRef: { kind: "Role", name: "pod-viewer" },
+          subjects: [{ kind: "Group", name: "devs" }],
+        },
+      ],
+    });
+
+    expect(engine.execute("kubectl auth can-i get pods --as=alice --as-group=devs").output).toBe(
+      "yes",
+    );
+    expect(engine.execute("kubectl auth can-i delete pods --as=alice --as-group=devs").output).toBe(
+      "no",
+    );
+    expect(engine.execute("kubectl auth can-i get pods --as=alice").output).toBe("no");
+  });
 });

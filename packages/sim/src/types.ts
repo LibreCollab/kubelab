@@ -552,9 +552,18 @@ export interface Scenario {
   files?: Record<string, string>;
 }
 
+export interface EditTarget {
+  kind: string;
+  name: string;
+  namespace: string;
+  filename: string;
+  yaml: string;
+}
+
 export interface CommandResult {
   ok: boolean;
   output: string;
+  editTarget?: EditTarget;
 }
 
 export type SimEvent =

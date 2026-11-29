@@ -1,3 +1,4 @@
+import { stringify as stringifyYaml } from "yaml";
 import { resolveServiceDns } from "../dns";
 import { MAX_REPLICAS, type ParsedCommand } from "../kubectl";
 import { isPodReady } from "../selectors";
@@ -26,18 +27,49 @@ import {
   deploymentPods,
   encodeBase64,
   matchesIngressPath,
+  mergeManifest,
   notFound,
   notSimulated,
   replicaSetPods,
   replicaSetsFor,
 } from "./helpers";
-import { ingressAllowed, servicePods } from "./network-policy";
+import { egressDnsAllowed, ingressAllowed, servicePods } from "./network-policy";
+
+function serializeCleanYaml(object: KubeObject): string {
+  const { uid: _uid, resourceVersion: _rv, creationTick: _ct, ...metadata } = object.metadata;
+  const clone: Record<string, unknown> = { ...object, metadata };
+  delete clone.status;
+  return stringifyYaml(clone).trimEnd();
+}
+
+function finishCreate(
+  dryRun: "client" | undefined,
+  output: "yaml" | undefined,
+  object: KubeObject,
+  createdMessage: string,
+  commit: () => void,
+): CommandResult {
+  if (dryRun === "client") {
+    return {
+      ok: true,
+      output: output === "yaml" ? serializeCleanYaml(object) : `${createdMessage} (dry run)`,
+    };
+  }
+  commit();
+  return {
+    ok: true,
+    output: output === "yaml" ? serializeCleanYaml(object) : createdMessage,
+  };
+}
 
 export function executeRun(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "run" }>,
 ): CommandResult {
-  if (ctx.store.get<Pod>("Pod", command.name, command.namespace) !== undefined) {
+  if (
+    command.dryRun !== "client" &&
+    ctx.store.get<Pod>("Pod", command.name, command.namespace) !== undefined
+  ) {
     return {
       ok: false,
       output: `Error from server (AlreadyExists): pods "${command.name}" already exists`,
@@ -52,7 +84,7 @@ export function executeRun(
       name: command.name,
       namespace: command.namespace,
       labels: { run: command.name, ...command.labels },
-      uid: ctx.nextUid("pod"),
+      uid: command.dryRun === "client" ? "" : ctx.nextUid("pod"),
       resourceVersion: 0,
       creationTick: tick,
     },
@@ -64,10 +96,10 @@ export function executeRun(
     },
   };
 
-  const stored = ctx.store.upsert(pod);
-  ctx.events.emit({ type: "pod.created", tick, pod: stored });
-
-  return { ok: true, output: `pod/${command.name} created` };
+  return finishCreate(command.dryRun, command.output, pod, `pod/${command.name} created`, () => {
+    const stored = ctx.store.upsert(pod);
+    ctx.events.emit({ type: "pod.created", tick, pod: stored });
+  });
 }
 
 export function executeCreateDeployment(
@@ -78,7 +110,10 @@ export function executeCreateDeployment(
     return { ok: false, output: `error: replicas must be at most ${MAX_REPLICAS}` };
   }
 
-  if (ctx.store.get<KubeDeployment>("Deployment", command.name, command.namespace)) {
+  if (
+    command.dryRun !== "client" &&
+    ctx.store.get<KubeDeployment>("Deployment", command.name, command.namespace)
+  ) {
     return {
       ok: false,
       output: `Error from server (AlreadyExists): deployments.apps "${command.name}" already exists`,
@@ -99,7 +134,7 @@ export function executeCreateDeployment(
       name: command.name,
       namespace: command.namespace,
       labels: { app: command.name },
-      uid: ctx.nextUid("deployment"),
+      uid: command.dryRun === "client" ? "" : ctx.nextUid("deployment"),
       resourceVersion: 0,
       creationTick: tick,
     },
@@ -115,50 +150,119 @@ export function executeCreateDeployment(
     },
   };
 
-  ctx.store.upsert(deployment);
-  return { ok: true, output: `deployment.apps/${command.name} created` };
+  return finishCreate(
+    command.dryRun,
+    command.output,
+    deployment,
+    `deployment.apps/${command.name} created`,
+    () => {
+      ctx.store.upsert(deployment);
+    },
+  );
+}
+
+export function executeCreateJob(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "create"; resource: "jobs" }>,
+): CommandResult {
+  const cronJob = ctx.store.get<KubeCronJob>("CronJob", command.fromCronJob, command.namespace);
+  if (cronJob === undefined) {
+    return notFound("cronjobs.batch", command.fromCronJob);
+  }
+  if (
+    command.dryRun !== "client" &&
+    ctx.store.get<KubeJob>("Job", command.name, command.namespace) !== undefined
+  ) {
+    return {
+      ok: false,
+      output: `Error from server (AlreadyExists): jobs.batch "${command.name}" already exists`,
+    };
+  }
+
+  const job: KubeJob = {
+    apiVersion: "batch/v1",
+    kind: "Job",
+    metadata: {
+      name: command.name,
+      namespace: command.namespace,
+      labels: { ...cronJob.spec.jobTemplate.spec.template.labels, cronjob: cronJob.metadata.name },
+      uid: command.dryRun === "client" ? "" : ctx.nextUid("job"),
+      resourceVersion: 0,
+      creationTick: ctx.clock.tick,
+    },
+    spec: {
+      completions: cronJob.spec.jobTemplate.spec.completions ?? 1,
+      parallelism: cronJob.spec.jobTemplate.spec.parallelism ?? 1,
+      template: structuredClone(cronJob.spec.jobTemplate.spec.template),
+    },
+    status: { active: 0, succeeded: 0, failed: 0 },
+  };
+
+  return finishCreate(
+    command.dryRun,
+    command.output,
+    job,
+    `job.batch/${command.name} created`,
+    () => {
+      ctx.store.upsert(job);
+    },
+  );
 }
 
 export function executeCreateConfigMap(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "create"; resource: "configmaps" }>,
 ): CommandResult {
-  if (ctx.store.get<KubeConfigMap>("ConfigMap", command.name, command.namespace)) {
+  if (
+    command.dryRun !== "client" &&
+    ctx.store.get<KubeConfigMap>("ConfigMap", command.name, command.namespace)
+  ) {
     return {
       ok: false,
       output: `Error from server (AlreadyExists): configmaps "${command.name}" already exists`,
     };
   }
 
-  ctx.store.upsert<KubeConfigMap>({
+  const configMap: KubeConfigMap = {
     apiVersion: "v1",
     kind: "ConfigMap",
     metadata: {
       name: command.name,
       namespace: command.namespace,
       labels: { app: command.name },
-      uid: ctx.nextUid("configmap"),
+      uid: command.dryRun === "client" ? "" : ctx.nextUid("configmap"),
       resourceVersion: 0,
       creationTick: ctx.clock.tick,
     },
     data: command.data,
-  });
+  };
 
-  return { ok: true, output: `configmap/${command.name} created` };
+  return finishCreate(
+    command.dryRun,
+    command.output,
+    configMap,
+    `configmap/${command.name} created`,
+    () => {
+      ctx.store.upsert(configMap);
+    },
+  );
 }
 
 export function executeCreateSecret(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "create"; resource: "secrets" }>,
 ): CommandResult {
-  if (ctx.store.get<KubeSecret>("Secret", command.name, command.namespace)) {
+  if (
+    command.dryRun !== "client" &&
+    ctx.store.get<KubeSecret>("Secret", command.name, command.namespace)
+  ) {
     return {
       ok: false,
       output: `Error from server (AlreadyExists): secrets "${command.name}" already exists`,
     };
   }
 
-  ctx.store.upsert<KubeSecret>({
+  const secret: KubeSecret = {
     apiVersion: "v1",
     kind: "Secret",
     type: "Opaque",
@@ -166,37 +270,48 @@ export function executeCreateSecret(
       name: command.name,
       namespace: command.namespace,
       labels: { app: command.name },
-      uid: ctx.nextUid("secret"),
+      uid: command.dryRun === "client" ? "" : ctx.nextUid("secret"),
       resourceVersion: 0,
       creationTick: ctx.clock.tick,
     },
     data: Object.fromEntries(
       Object.entries(command.data).map(([name, value]) => [name, encodeBase64(value)]),
     ),
-  });
+  };
 
-  return { ok: true, output: `secret/${command.name} created` };
+  return finishCreate(
+    command.dryRun,
+    command.output,
+    secret,
+    `secret/${command.name} created`,
+    () => {
+      ctx.store.upsert(secret);
+    },
+  );
 }
 
 export function executeCreateIngress(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "create"; resource: "ingresses" }>,
 ): CommandResult {
-  if (ctx.store.get<KubeIngress>("Ingress", command.name, command.namespace)) {
+  if (
+    command.dryRun !== "client" &&
+    ctx.store.get<KubeIngress>("Ingress", command.name, command.namespace)
+  ) {
     return {
       ok: false,
       output: `Error from server (AlreadyExists): ingresses.networking.k8s.io "${command.name}" already exists`,
     };
   }
 
-  ctx.store.upsert<KubeIngress>({
+  const ingress: KubeIngress = {
     apiVersion: "networking.k8s.io/v1",
     kind: "Ingress",
     metadata: {
       name: command.name,
       namespace: command.namespace,
       labels: { app: command.name },
-      uid: ctx.nextUid("ingress"),
+      uid: command.dryRun === "client" ? "" : ctx.nextUid("ingress"),
       resourceVersion: 0,
       creationTick: ctx.clock.tick,
     },
@@ -206,9 +321,17 @@ export function executeCreateIngress(
         : { ingressClassName: command.ingressClassName }),
       rules: [command.rule],
     },
-  });
+  };
 
-  return { ok: true, output: `ingress.networking.k8s.io/${command.name} created` };
+  return finishCreate(
+    command.dryRun,
+    command.output,
+    ingress,
+    `ingress.networking.k8s.io/${command.name} created`,
+    () => {
+      ctx.store.upsert(ingress);
+    },
+  );
 }
 
 export function executeExec(
@@ -226,13 +349,19 @@ export function executeExec(
     };
   }
 
-  if (command.command === "nslookup" || command.command === "getent") {
+  if (command.command === "nslookup" || command.command === "getent" || command.command === "dig") {
     let query: string | undefined;
     if (command.command === "getent") {
       if (command.args[0] !== "hosts" || command.args.length !== 2) {
         return { ok: false, output: "getent: usage: getent hosts <name>" };
       }
       query = command.args[1];
+    } else if (command.command === "dig") {
+      const hostArg = command.args.find((arg) => !arg.startsWith("+") && !arg.startsWith("@"));
+      if (hostArg === undefined) {
+        return { ok: false, output: "dig: usage: dig [+short] <name>" };
+      }
+      query = hostArg;
     } else {
       if (command.args.length !== 1) {
         return { ok: false, output: "nslookup: usage: nslookup <name>" };
@@ -241,6 +370,12 @@ export function executeExec(
     }
     if (query === undefined) {
       return { ok: false, output: `${command.command}: missing host` };
+    }
+    if (!egressDnsAllowed(ctx, pod)) {
+      return {
+        ok: false,
+        output: `;; connection timed out; no servers could be reached (NetworkPolicy denied egress to port 53)`,
+      };
     }
 
     const target = resolveServiceDns(query, command.namespace);
@@ -826,12 +961,13 @@ export function executeAuth(
   ctx: EngineContext,
   command: Extract<ParsedCommand, { verb: "auth" }>,
 ): CommandResult {
-  const match = /^system:serviceaccount:([^:]+):(.+)$/.exec(command.as ?? "");
-  if (match === null) {
-    return { ok: true, output: "no" };
+  const subjectName = command.as;
+  const saMatch = /^system:serviceaccount:([^:]+):(.+)$/.exec(subjectName ?? "");
+  const groups = new Set<string>(command.asGroups ?? []);
+  if (subjectName !== undefined && subjectName.length > 0) {
+    groups.add("system:authenticated");
   }
-  const [, saNamespace, name] = match;
-  if (saNamespace === undefined || name === undefined) {
+  if (subjectName === undefined && groups.size === 0) {
     return { ok: true, output: "no" };
   }
 
@@ -840,12 +976,22 @@ export function executeAuth(
     ...ctx.store.list<KubeRoleBinding>("ClusterRoleBinding"),
   ]
     .filter((binding) =>
-      binding.subjects.some(
-        (subject) =>
-          subject.kind === "ServiceAccount" &&
-          subject.name === name &&
-          (subject.namespace ?? binding.metadata.namespace) === saNamespace,
-      ),
+      binding.subjects.some((subject) => {
+        if (subject.kind === "ServiceAccount" && saMatch !== null) {
+          const [, saNamespace, name] = saMatch;
+          return (
+            subject.name === name &&
+            (subject.namespace ?? binding.metadata.namespace) === saNamespace
+          );
+        }
+        if (subject.kind === "User" && subjectName !== undefined) {
+          return subject.name === subjectName;
+        }
+        if (subject.kind === "Group") {
+          return groups.has(subject.name);
+        }
+        return false;
+      }),
     )
     .some((binding) => {
       const role =
@@ -1025,4 +1171,197 @@ export function executeDelete(
   ctx.events.emit({ type: "pod.deleted", tick, pod });
 
   return { ok: true, output: `pod "${command.name}" deleted` };
+}
+
+const RESOURCE_KIND_MAP: Record<string, { kind: string; clusterScoped?: boolean }> = {
+  pods: { kind: "Pod" },
+  deployments: { kind: "Deployment" },
+  replicasets: { kind: "ReplicaSet" },
+  daemonsets: { kind: "DaemonSet" },
+  statefulsets: { kind: "StatefulSet" },
+  jobs: { kind: "Job" },
+  cronjobs: { kind: "CronJob" },
+  services: { kind: "Service" },
+  ingresses: { kind: "Ingress" },
+  configmaps: { kind: "ConfigMap" },
+  secrets: { kind: "Secret" },
+  networkpolicies: { kind: "NetworkPolicy" },
+  persistentvolumeclaims: { kind: "PersistentVolumeClaim" },
+  persistentvolumes: { kind: "PersistentVolume", clusterScoped: true },
+  storageclasses: { kind: "StorageClass", clusterScoped: true },
+  horizontalpodautoscalers: { kind: "HorizontalPodAutoscaler" },
+  poddisruptionbudgets: { kind: "PodDisruptionBudget" },
+  resourcequotas: { kind: "ResourceQuota" },
+  limitranges: { kind: "LimitRange" },
+  serviceaccounts: { kind: "ServiceAccount" },
+  roles: { kind: "Role" },
+  rolebindings: { kind: "RoleBinding" },
+  clusterroles: { kind: "ClusterRole", clusterScoped: true },
+  clusterrolebindings: { kind: "ClusterRoleBinding", clusterScoped: true },
+  namespaces: { kind: "Namespace", clusterScoped: true },
+  nodes: { kind: "Node", clusterScoped: true },
+};
+
+export function executeEdit(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "edit" }>,
+): CommandResult {
+  const entry = RESOURCE_KIND_MAP[command.resource];
+  if (entry === undefined) {
+    return notSimulated("editing", command.resource);
+  }
+  const namespace = entry.clusterScoped ? "" : command.namespace;
+  const object = ctx.store.get<KubeObject>(entry.kind, command.name, namespace);
+  if (object === undefined) {
+    return notFound(command.resource, command.name);
+  }
+  const yaml = `${serializeCleanYaml(object)}\n`;
+  const filename = `${entry.kind.toLowerCase()}-${command.name}.yaml`;
+  ctx.files[filename] = yaml;
+  return {
+    ok: true,
+    output: `Opened ${entry.kind.toLowerCase()}/${command.name} in ManifestEditor (${filename}). Edit and click Apply, or run: kubectl apply -f ${filename}`,
+    editTarget: {
+      kind: entry.kind,
+      name: command.name,
+      namespace: object.metadata.namespace,
+      filename,
+      yaml,
+    },
+  };
+}
+
+function unescapeJsonPointer(segment: string): string {
+  return segment.replace(/~1/g, "/").replace(/~0/g, "~");
+}
+
+function applyJsonPatch(
+  target: Record<string, unknown>,
+  operations: unknown,
+): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
+  if (!Array.isArray(operations)) {
+    return { ok: false, error: "JSON patch payload must be an array of operations" };
+  }
+  const root = structuredClone(target);
+  for (const opObj of operations) {
+    if (typeof opObj !== "object" || opObj === null) {
+      return { ok: false, error: "invalid JSON patch operation" };
+    }
+    const op = (opObj as { op?: unknown }).op;
+    const path = (opObj as { path?: unknown }).path;
+    const value = (opObj as { value?: unknown }).value;
+    if (
+      (op !== "add" && op !== "replace" && op !== "remove") ||
+      typeof path !== "string" ||
+      !path.startsWith("/")
+    ) {
+      return {
+        ok: false,
+        error: "JSON patch operation requires op (add|replace|remove) and /path",
+      };
+    }
+    const segments = path.slice(1).split("/").map(unescapeJsonPointer);
+    const lastKey = segments.pop();
+    if (lastKey === undefined) {
+      return { ok: false, error: `invalid JSON patch path: ${path}` };
+    }
+    let cursor: unknown = root;
+    for (const segment of segments) {
+      if (Array.isArray(cursor)) {
+        const index = Number(segment);
+        if (!Number.isInteger(index) || index < 0 || index >= cursor.length) {
+          return { ok: false, error: `JSON patch path not found: ${path}` };
+        }
+        cursor = cursor[index];
+      } else if (typeof cursor === "object" && cursor !== null) {
+        cursor = (cursor as Record<string, unknown>)[segment];
+      } else {
+        return { ok: false, error: `JSON patch path not found: ${path}` };
+      }
+    }
+    if (Array.isArray(cursor)) {
+      if (op === "add" && lastKey === "-") {
+        cursor.push(structuredClone(value));
+        continue;
+      }
+      const index = Number(lastKey);
+      if (!Number.isInteger(index) || index < 0 || index > cursor.length) {
+        return { ok: false, error: `JSON patch array index out of bounds: ${path}` };
+      }
+      if (op === "add") {
+        cursor.splice(index, 0, structuredClone(value));
+      } else if (op === "replace") {
+        if (index >= cursor.length) {
+          return { ok: false, error: `JSON patch path not found: ${path}` };
+        }
+        cursor[index] = structuredClone(value);
+      } else {
+        if (index >= cursor.length) {
+          return { ok: false, error: `JSON patch path not found: ${path}` };
+        }
+        cursor.splice(index, 1);
+      }
+    } else if (typeof cursor === "object" && cursor !== null) {
+      const record = cursor as Record<string, unknown>;
+      if (op === "replace" && !(lastKey in record)) {
+        return { ok: false, error: `JSON patch path not found: ${path}` };
+      }
+      if (op === "remove") {
+        if (!(lastKey in record)) {
+          return { ok: false, error: `JSON patch path not found: ${path}` };
+        }
+        delete record[lastKey];
+      } else {
+        record[lastKey] = structuredClone(value);
+      }
+    } else {
+      return { ok: false, error: `JSON patch path not found: ${path}` };
+    }
+  }
+  return { ok: true, value: root };
+}
+
+export function executePatch(
+  ctx: EngineContext,
+  command: Extract<ParsedCommand, { verb: "patch" }>,
+): CommandResult {
+  const entry = RESOURCE_KIND_MAP[command.resource];
+  if (entry === undefined) {
+    return notSimulated("patching", command.resource);
+  }
+  const namespace = entry.clusterScoped ? "" : command.namespace;
+  const object = ctx.store.get<KubeObject>(entry.kind, command.name, namespace);
+  if (object === undefined) {
+    return notFound(command.resource, command.name);
+  }
+  let parsedPayload: unknown;
+  try {
+    parsedPayload = JSON.parse(command.patch);
+  } catch {
+    return { ok: false, output: `error: invalid JSON patch payload: ${command.patch}` };
+  }
+
+  let updated: Record<string, unknown>;
+  if (command.patchType === "json") {
+    const applied = applyJsonPatch(object as unknown as Record<string, unknown>, parsedPayload);
+    if (!applied.ok) {
+      return { ok: false, output: `error: ${applied.error}` };
+    }
+    updated = applied.value;
+  } else {
+    if (
+      typeof parsedPayload !== "object" ||
+      parsedPayload === null ||
+      Array.isArray(parsedPayload)
+    ) {
+      return { ok: false, output: "error: merge patch payload must be a JSON object" };
+    }
+    updated = mergeManifest(
+      structuredClone(object as unknown as Record<string, unknown>),
+      parsedPayload as Record<string, unknown>,
+    );
+  }
+
+  ctx.store.upsert(updated as unknown as KubeObject);
+  return { ok: true, output: `${entry.kind.toLowerCase()}/${command.name} patched` };
 }

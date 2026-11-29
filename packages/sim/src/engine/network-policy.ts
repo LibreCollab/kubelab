@@ -53,6 +53,39 @@ export function ingressAllowed(
   );
 }
 
+const SYNTHETIC_DNS_POD: Pod = {
+  apiVersion: "v1",
+  kind: "Pod",
+  metadata: {
+    name: "coredns",
+    namespace: "kube-system",
+    labels: { "k8s-app": "kube-dns" },
+    uid: "synthetic-coredns",
+    resourceVersion: 0,
+    creationTick: 0,
+  },
+  spec: { containers: [{ name: "coredns", image: "coredns" }] },
+  status: { phase: "Running", podIP: "10.96.0.10" },
+};
+
+export function egressDnsAllowed(ctx: EngineContext, source: Pod): boolean {
+  const egressPolicies = policiesFor(ctx, source).filter((policy) => policyType(policy, "Egress"));
+  if (egressPolicies.length === 0) {
+    return true;
+  }
+  return egressPolicies.some((policy) =>
+    (policy.spec.egress ?? []).some((rule) => {
+      if (!policyPortMatches(rule.ports, 53)) {
+        return false;
+      }
+      return (
+        rule.to === undefined ||
+        rule.to.some((peer) => peerMatches(ctx, peer, SYNTHETIC_DNS_POD, source.metadata.namespace))
+      );
+    }),
+  );
+}
+
 function policyPortMatches(ports: NetworkPolicyPort[] | undefined, port: number): boolean {
   if (ports === undefined) {
     return true;

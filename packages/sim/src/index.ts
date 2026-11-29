@@ -9,6 +9,7 @@ export type {
   CommandResult,
   ContainerSecurityContext,
   ContainerSpec,
+  EditTarget,
   EnvFromSource,
   EnvVar,
   HpaExternalMetric,

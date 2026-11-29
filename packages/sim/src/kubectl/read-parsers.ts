@@ -324,6 +324,7 @@ export function parseLogs(tokens: string[]): ParsedCommand | ParseError {
 export function parseAuth(tokens: string[]): ParsedCommand | ParseError {
   let namespace = "default";
   let as: string | undefined;
+  const asGroups: string[] = [];
   const positional: string[] = [];
 
   for (let index = 2; index < tokens.length; index += 1) {
@@ -359,6 +360,19 @@ export function parseAuth(tokens: string[]): ParsedCommand | ParseError {
       continue;
     }
 
+    if (token === "--as-group" || token.startsWith("--as-group=")) {
+      const value =
+        token === "--as-group" ? flagArgument(tokens, index) : token.slice("--as-group=".length);
+      if (value === undefined || value.length === 0) {
+        return { error: "flag needs an argument: --as-group" };
+      }
+      asGroups.push(value);
+      if (token === "--as-group") {
+        index += 1;
+      }
+      continue;
+    }
+
     if (token.startsWith("-")) {
       return unknownFlag(token);
     }
@@ -376,13 +390,14 @@ export function parseAuth(tokens: string[]): ParsedCommand | ParseError {
     subjectVerb: positional[1] ?? "",
     subjectResource: normalizeResource(positional[2] ?? ""),
     ...(as === undefined ? {} : { as }),
+    ...(asGroups.length === 0 ? {} : { asGroups }),
     namespace,
   };
 }
 
 export function parseTarget(
   tokens: string[],
-  verb: "delete" | "describe",
+  verb: "delete" | "describe" | "edit",
 ): ParsedCommand | ParseError {
   let namespace = "default";
   const positional: string[] = [];
@@ -424,12 +439,26 @@ export function parseTarget(
     return target;
   }
 
-  return verb === "delete"
-    ? { verb: "delete", resource: normalizeResource(target.resource), name: target.name, namespace }
-    : {
-        verb: "describe",
-        resource: normalizeResource(target.resource),
-        name: target.name,
-        namespace,
-      };
+  if (verb === "delete") {
+    return {
+      verb: "delete",
+      resource: normalizeResource(target.resource),
+      name: target.name,
+      namespace,
+    };
+  }
+  if (verb === "edit") {
+    return {
+      verb: "edit",
+      resource: normalizeResource(target.resource),
+      name: target.name,
+      namespace,
+    };
+  }
+  return {
+    verb: "describe",
+    resource: normalizeResource(target.resource),
+    name: target.name,
+    namespace,
+  };
 }
