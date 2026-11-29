@@ -538,13 +538,7 @@ spec:
         image: "nginx:1.27",
       },
       { type: "service", label: "Web Service", name: "web", port: 80 },
-      {
-        type: "command",
-        label: "Resolved DNS",
-        verb: "exec",
-        name: "client",
-        command: "nslookup",
-      },
+      { type: "dns", label: "Resolved DNS", name: "web", pod: "client" },
     ],
   },
   {

@@ -8,6 +8,17 @@ import {
 } from "./lexer";
 import type { OutputFormat, ParsedCommand, ParseError } from "./types";
 
+const ALL_RESOURCES = [
+  "pods",
+  "services",
+  "deployments",
+  "replicasets",
+  "daemonsets",
+  "statefulsets",
+  "jobs",
+  "cronjobs",
+];
+
 export function parseGet(tokens: string[]): ParsedCommand | ParseError {
   let namespace = "default";
   let allNamespaces = false;
@@ -160,7 +171,14 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
     if (rawParts.some((part) => part.length === 0 || part.includes("/"))) {
       return { error: `invalid resource list "${resourceToken}"` };
     }
-    const resources = Array.from(new Set(rawParts.map((part) => normalizeResource(part))));
+    const resources = Array.from(
+      new Set(
+        rawParts.flatMap((part) => {
+          const normalized = normalizeResource(part);
+          return normalized === "all" ? ALL_RESOURCES : [normalized];
+        }),
+      ),
+    );
     return {
       verb: "get",
       resource: resources[0] ?? resourceToken,
@@ -200,19 +218,7 @@ export function parseGet(tokens: string[]): ParsedCommand | ParseError {
   if (normalized === "all" && name !== undefined) {
     return { error: "cannot specify a resource name with multiple resource types" };
   }
-  const allResources =
-    normalized === "all"
-      ? [
-          "pods",
-          "services",
-          "deployments",
-          "replicasets",
-          "daemonsets",
-          "statefulsets",
-          "jobs",
-          "cronjobs",
-        ]
-      : undefined;
+  const allResources = normalized === "all" ? ALL_RESOURCES : undefined;
 
   return {
     verb: "get",

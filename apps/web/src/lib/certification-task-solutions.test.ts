@@ -212,6 +212,15 @@ describe("certification task solutions", () => {
         settle(engine);
 
         for (const check of task.checks) {
+          if (check.type === "dns") {
+            const podName = check.pod ?? "client";
+            const result = engine.execute(
+              `kubectl exec ${podName}${namespaceFlag(check.namespace)} -- nslookup ${check.name}`,
+            );
+            expect(result.ok, `${task.id}: dns ${check.name}`).toBe(true);
+            settle(engine);
+            continue;
+          }
           if (check.type !== "command") {
             continue;
           }

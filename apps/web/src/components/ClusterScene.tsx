@@ -133,13 +133,35 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
     const owner = pod.metadata.labels.deployment;
     return owner === undefined || !deploymentKeys.has(`${pod.metadata.namespace}/${owner}`);
   });
+  const initialNodes = new Map(
+    initial.nodes.map((node) => [
+      node.metadata.name,
+      JSON.stringify([
+        node.status.ready,
+        node.spec?.unschedulable === true,
+        node.spec?.version,
+        node.spec?.taints ?? [],
+      ]),
+    ]),
+  );
+  const changedNodes = frame.nodes.filter(
+    (node) =>
+      initialNodes.get(node.metadata.name) !==
+      JSON.stringify([
+        node.status.ready,
+        node.spec?.unschedulable === true,
+        node.spec?.version,
+        node.spec?.taints ?? [],
+      ]),
+  );
   const hasResources =
     frame.deployments.length > 0 ||
     standalonePods.length > 0 ||
     frame.services.length > 0 ||
     frame.ingresses.length > 0 ||
     frame.configMaps.length > 0 ||
-    frame.secrets.length > 0;
+    frame.secrets.length > 0 ||
+    changedNodes.length > 0;
 
   const replay = () => {
     setFrameIndex(0);
@@ -187,6 +209,35 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
         className={styles.body}
         transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
       >
+        {changedNodes.map((node) => {
+          const status = node.spec?.unschedulable
+            ? "SchedulingDisabled"
+            : node.status.ready
+              ? "Ready"
+              : "NotReady";
+          const taints = node.spec?.taints?.length ?? 0;
+          return (
+            <motion.article
+              layout
+              key={`node-${node.metadata.name}`}
+              className={styles.workload}
+              data-new="true"
+              initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className={styles.workloadHead}>
+                <span>Node</span>
+                <strong>{node.metadata.name}</strong>
+                <span className={styles.count}>
+                  {status} · {node.spec?.version ?? "v1.30.4"}
+                  {taints > 0 ? ` · ${taints} taint${taints === 1 ? "" : "s"}` : ""}
+                </span>
+              </div>
+            </motion.article>
+          );
+        })}
+
         {frame.deployments.map((deployment) => {
           const pods = deploymentPods(deployment, frame.pods);
           const ready = pods.filter(isPodReady).length;

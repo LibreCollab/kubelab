@@ -240,7 +240,9 @@ function evalTemplate(data: unknown, template: string): string {
       const rangePath = expr.slice("range ".length).trim();
       const body = template.slice(cursor, endIndex);
       cursor = endClose === -1 ? template.length : endClose + 1;
-      const items = resolveJsonPath(data, rangePath);
+      const items = resolveJsonPath(data, rangePath).flatMap((entry) =>
+        Array.isArray(entry) ? entry : [entry],
+      );
       for (const item of items) {
         output += evalTemplate(item, body);
       }
@@ -281,9 +283,12 @@ export function evaluateCustomColumns(
 ): { headers: string[]; rows: string[][] } {
   const columns = spec.split(",").map((pair) => {
     const colon = pair.indexOf(":");
+    const rawPath = pair.slice(colon + 1).trim();
+    const path =
+      rawPath.startsWith("{") && rawPath.endsWith("}") ? rawPath.slice(1, -1).trim() : rawPath;
     return {
       header: pair.slice(0, colon).trim(),
-      path: pair.slice(colon + 1).trim(),
+      path,
     };
   });
 

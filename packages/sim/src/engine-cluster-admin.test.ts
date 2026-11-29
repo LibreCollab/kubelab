@@ -229,5 +229,25 @@ describe("cluster-admin CLI parity and drills", () => {
     expect(engine.inspect("crictl ps").ok).toBe(true);
     expect(engine.inspect("kubeadm version").ok).toBe(true);
     expect(engine.inspect("kubeadm upgrade plan").ok).toBe(true);
+
+    // get all,cm expands "all"; {range .items} without [*]; braced custom-columns
+    expect(engine.execute("kubectl create configmap cfg --from-literal=k=v").ok).toBe(true);
+    const allAndCm = engine.execute("kubectl get all,cm");
+    expect(allAndCm.ok).toBe(true);
+    expect(allAndCm.output).toContain("pod/app-1");
+    expect(allAndCm.output).toContain("configmap/cfg");
+
+    const rangeNoStar = engine.execute(
+      `kubectl get pods -o jsonpath='{range .items}{.metadata.name}{"\\n"}{end}'`,
+    );
+    expect(rangeNoStar.ok).toBe(true);
+    expect(rangeNoStar.output).toContain("app-1\n");
+
+    const bracedCols = engine.execute(
+      "kubectl get pods -o custom-columns=NAME:{.metadata.name},NODE:{.spec.nodeName}",
+    );
+    expect(bracedCols.ok).toBe(true);
+    expect(bracedCols.output).toContain("app-1");
+    expect(bracedCols.output).toContain("worker-1");
   });
 });

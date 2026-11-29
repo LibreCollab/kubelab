@@ -139,7 +139,7 @@ export const cksTaskSeeds: CertificationTaskSeed[] = [
     checks: [
       get("Listed Pods", "pods"),
       get("Listed endpoints", "endpoints", "web"),
-      { type: "command", label: "Resolved DNS", verb: "exec", name: "client", command: "getent" },
+      { type: "dns", label: "Resolved DNS", name: "web", pod: "client" },
     ],
   },
   {
