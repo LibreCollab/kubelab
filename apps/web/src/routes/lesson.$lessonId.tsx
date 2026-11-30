@@ -2,6 +2,9 @@ import { curriculumLessons, getLesson, type Lesson } from "@kubelab/content/curr
 import {
   type KubeConfigMap,
   type KubeDeployment,
+  type KubeGateway,
+  type KubeGatewayClass,
+  type KubeHTTPRoute,
   type KubeIngress,
   type KubeNode,
   type KubeReplicaSet,
@@ -432,6 +435,9 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
                   pods={engine.store.list<Pod>("Pod")}
                   services={engine.store.list<KubeService>("Service")}
                   ingresses={engine.store.list<KubeIngress>("Ingress")}
+                  gatewayClasses={engine.store.list<KubeGatewayClass>("GatewayClass")}
+                  gateways={engine.store.list<KubeGateway>("Gateway")}
+                  httpRoutes={engine.store.list<KubeHTTPRoute>("HTTPRoute")}
                   configMaps={engine.store.list<KubeConfigMap>("ConfigMap")}
                   secrets={engine.store.list<KubeSecret>("Secret")}
                   open={clusterOpen}

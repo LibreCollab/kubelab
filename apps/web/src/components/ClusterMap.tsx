@@ -2,6 +2,9 @@ import {
   isPodReady,
   type KubeConfigMap,
   type KubeDeployment,
+  type KubeGateway,
+  type KubeGatewayClass,
+  type KubeHTTPRoute,
   type KubeIngress,
   type KubeNode,
   type KubeReplicaSet,
@@ -19,7 +22,7 @@ import styles from "./cluster-map.module.scss";
 const MAX_VISIBLE_PODS = 10;
 
 interface InspectedResource {
-  resource: "node" | "pod" | "deployment" | "service";
+  resource: "node" | "pod" | "deployment" | "service" | "gateway" | "httproute";
   name: string;
   namespace: string;
 }
@@ -32,6 +35,9 @@ export interface ClusterMapProps {
   pods: Pod[];
   services: KubeService[];
   ingresses: KubeIngress[];
+  gatewayClasses?: KubeGatewayClass[];
+  gateways?: KubeGateway[];
+  httpRoutes?: KubeHTTPRoute[];
   configMaps: KubeConfigMap[];
   secrets: KubeSecret[];
   open: boolean;
@@ -152,6 +158,9 @@ export function ClusterMap({
   pods,
   services,
   ingresses,
+  gatewayClasses = [],
+  gateways = [],
+  httpRoutes = [],
   configMaps,
   secrets,
   open,
@@ -202,6 +211,18 @@ export function ClusterMap({
           (service) =>
             service.metadata.name === selectedResource.name &&
             service.metadata.namespace === selectedResource.namespace,
+        )) ||
+      (selectedResource.resource === "gateway" &&
+        gateways.some(
+          (gateway) =>
+            gateway.metadata.name === selectedResource.name &&
+            gateway.metadata.namespace === selectedResource.namespace,
+        )) ||
+      (selectedResource.resource === "httproute" &&
+        httpRoutes.some(
+          (route) =>
+            route.metadata.name === selectedResource.name &&
+            route.metadata.namespace === selectedResource.namespace,
         )));
 
   const activeResource = resourceExists ? selectedResource : null;
@@ -351,13 +372,18 @@ export function ClusterMap({
   const pendingPods = pods.filter((pod) => pod.status.phase === "Pending").length;
   const readyNodes = nodes.filter((node) => node.status.ready).length;
   const hasWorkloads = deployments.length > 0 || standalonePods.length > 0;
-  const hasRouting = services.length > 0 || ingresses.length > 0;
+  const hasRouting =
+    services.length > 0 || ingresses.length > 0 || gateways.length > 0 || httpRoutes.length > 0;
   const hasConfig = configMaps.length > 0 || secrets.length > 0;
   const hasResources = hasWorkloads || hasRouting || hasConfig;
 
   const clusterState =
     readyNodes < nodes.length ? "not-ready" : pendingPods > 0 ? "pending" : "ready";
-  const summary = `${pods.length} pod${pods.length === 1 ? "" : "s"} · ${services.length} svc`;
+  const gatewaySummary =
+    gateways.length > 0 || httpRoutes.length > 0
+      ? ` · ${gateways.length} gw · ${httpRoutes.length} route${httpRoutes.length === 1 ? "" : "s"}`
+      : "";
+  const summary = `${pods.length} pod${pods.length === 1 ? "" : "s"} · ${services.length} svc${gatewaySummary}`;
 
   return (
     <>
@@ -372,6 +398,8 @@ export function ClusterMap({
         data-deployments={deployments.length}
         data-services={services.length}
         data-ingresses={ingresses.length}
+        data-gateways={gateways.length}
+        data-httproutes={httpRoutes.length}
         data-configmaps={configMaps.length}
         data-secrets={secrets.length}
         aria-label={`Open cluster state: ${summary}`}
@@ -677,10 +705,195 @@ export function ClusterMap({
                       <div className={styles.sectionHead}>
                         <span>Routing</span>
                         <span>
+                          {gateways.length > 0 || httpRoutes.length > 0
+                            ? `${gateways.length} gw · ${httpRoutes.length} route${httpRoutes.length === 1 ? "" : "s"} · `
+                            : ""}
                           {ingresses.length} ingress · {services.length} services
                         </span>
                       </div>
                       <div className={styles.cards}>
+                        {gateways.map((gateway) => {
+                          const className = gateway.spec?.gatewayClassName;
+                          const programmed =
+                            className !== undefined &&
+                            gatewayClasses.some(
+                              (candidate) => candidate.metadata.name === className,
+                            );
+                          const listeners = gateway.spec?.listeners ?? [];
+                          return (
+                            <article
+                              key={key(gateway.metadata.namespace, gateway.metadata.name)}
+                              className={`${styles.service} ${styles.gateway}`}
+                              data-object="gateway"
+                              data-programmed={programmed ? "true" : "false"}
+                              data-testid={`cluster-gateway-${gateway.metadata.name}`}
+                            >
+                              <div className={styles.deploymentHead}>
+                                <div>
+                                  <span className={styles.kind}>Gateway</span>
+                                  {engine !== undefined ? (
+                                    <button
+                                      type="button"
+                                      className={styles.podButton}
+                                      onClick={() =>
+                                        selectResource({
+                                          resource: "gateway",
+                                          name: gateway.metadata.name,
+                                          namespace: gateway.metadata.namespace,
+                                        })
+                                      }
+                                    >
+                                      <strong>{objectName(gateway)}</strong>
+                                    </button>
+                                  ) : (
+                                    <strong>{objectName(gateway)}</strong>
+                                  )}
+                                </div>
+                                <span
+                                  className={styles.routeStatus}
+                                  data-status={programmed ? "ok" : "error"}
+                                >
+                                  {programmed ? "Programmed" : "Unprogrammed"}
+                                </span>
+                              </div>
+                              <p className={styles.selector}>class: {className ?? "<none>"}</p>
+                              {listeners.map((listener) => {
+                                const tlsSecret = listener.tls?.certificateRefs?.[0]?.name;
+                                return (
+                                  <p
+                                    key={`${listener.name}-${listener.port}`}
+                                    className={styles.selector}
+                                  >
+                                    {listener.protocol}:{listener.port}
+                                    {tlsSecret !== undefined ? ` · TLS (${tlsSecret})` : ""}
+                                  </p>
+                                );
+                              })}
+                            </article>
+                          );
+                        })}
+
+                        {httpRoutes.map((route) => {
+                          const parentRef = route.spec?.parentRefs?.[0];
+                          const parentNs = parentRef?.namespace ?? route.metadata.namespace;
+                          const parentGateway =
+                            parentRef === undefined
+                              ? undefined
+                              : gateways.find(
+                                  (candidate) =>
+                                    candidate.metadata.namespace === parentNs &&
+                                    candidate.metadata.name === parentRef.name,
+                                );
+                          const parentProgrammed =
+                            parentGateway !== undefined &&
+                            parentGateway.spec?.gatewayClassName !== undefined &&
+                            gatewayClasses.some(
+                              (candidate) =>
+                                candidate.metadata.name === parentGateway.spec?.gatewayClassName,
+                            );
+                          const attached = parentGateway !== undefined && parentProgrammed;
+                          const hostLabel = (route.spec?.hostnames ?? []).join(", ") || "*";
+                          return (
+                            <article
+                              key={key(route.metadata.namespace, route.metadata.name)}
+                              className={`${styles.service} ${styles.httpRoute}`}
+                              data-object="httproute"
+                              data-attached={attached ? "true" : "false"}
+                              data-testid={`cluster-httproute-${route.metadata.name}`}
+                            >
+                              <div className={styles.deploymentHead}>
+                                <div>
+                                  <span className={styles.kind}>HTTPRoute</span>
+                                  {engine !== undefined ? (
+                                    <button
+                                      type="button"
+                                      className={styles.podButton}
+                                      onClick={() =>
+                                        selectResource({
+                                          resource: "httproute",
+                                          name: route.metadata.name,
+                                          namespace: route.metadata.namespace,
+                                        })
+                                      }
+                                    >
+                                      <strong>{objectName(route)}</strong>
+                                    </button>
+                                  ) : (
+                                    <strong>{objectName(route)}</strong>
+                                  )}
+                                </div>
+                                <span
+                                  className={styles.routeStatus}
+                                  data-status={attached ? "ok" : "error"}
+                                >
+                                  {parentGateway === undefined
+                                    ? "502 No Gateway"
+                                    : parentProgrammed
+                                      ? `→ ${parentGateway.metadata.name}`
+                                      : "502 Unprogrammed"}
+                                </span>
+                              </div>
+                              {(route.spec?.rules ?? []).map((rule, ruleIndex) => {
+                                const pathVal = rule.matches?.[0]?.path?.value ?? "/";
+                                const backendRef = [...(rule.backendRefs ?? [])]
+                                  .filter((ref) => (ref.weight ?? 1) > 0)
+                                  .sort(
+                                    (left, right) => (right.weight ?? 1) - (left.weight ?? 1),
+                                  )[0];
+                                const service =
+                                  backendRef === undefined
+                                    ? undefined
+                                    : services.find(
+                                        (candidate) =>
+                                          candidate.metadata.namespace ===
+                                            route.metadata.namespace &&
+                                          candidate.metadata.name === backendRef.name,
+                                      );
+                                const portMatch =
+                                  service !== undefined &&
+                                  backendRef !== undefined &&
+                                  (service.spec.ports ?? []).some(
+                                    (port) => port.port === backendRef.port,
+                                  );
+                                const endpoints =
+                                  service === undefined
+                                    ? []
+                                    : pods.filter(
+                                        (pod) =>
+                                          Object.keys(service.spec.selector).length > 0 &&
+                                          pod.metadata.namespace === service.metadata.namespace &&
+                                          isPodReady(pod) &&
+                                          matchesLabels(pod.metadata.labels, service.spec.selector),
+                                      );
+                                const hopStatus =
+                                  !attached || service === undefined || !portMatch
+                                    ? "error"
+                                    : endpoints.length === 0
+                                      ? "warn"
+                                      : "ok";
+                                return (
+                                  <p
+                                    key={`${pathVal}-${backendRef?.name ?? ruleIndex}`}
+                                    className={styles.selector}
+                                    data-hop-status={hopStatus}
+                                    data-service={backendRef?.name ?? ""}
+                                    data-endpoints={endpoints.length}
+                                  >
+                                    {hostLabel}
+                                    {pathVal} → {backendRef?.name ?? "<none>"}
+                                    {backendRef?.port !== undefined ? `:${backendRef.port}` : ""} ·{" "}
+                                    {service === undefined
+                                      ? "missing svc"
+                                      : !portMatch
+                                        ? "port mismatch"
+                                        : `${endpoints.length} ep`}
+                                  </p>
+                                );
+                              })}
+                            </article>
+                          );
+                        })}
+
                         {ingresses.map((ingress) => (
                           <article
                             key={key(ingress.metadata.namespace, ingress.metadata.name)}

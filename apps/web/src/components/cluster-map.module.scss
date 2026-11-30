@@ -276,6 +276,45 @@
   border-left-color: var(--color-info);
 }
 
+.gateway {
+  border-left-color: var(--color-accent);
+}
+
+.gateway[data-programmed="false"] {
+  border-left-color: var(--color-danger);
+}
+
+.httpRoute {
+  border-left-color: var(--color-info);
+}
+
+.httpRoute[data-attached="false"] {
+  border-left-color: var(--color-danger);
+}
+
+.routeStatus {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.routeStatus[data-status="warn"] {
+  color: var(--color-warning);
+}
+
+.routeStatus[data-status="error"] {
+  color: var(--color-danger);
+}
+
+.selector[data-hop-status="warn"] {
+  color: var(--color-warning);
+}
+
+.selector[data-hop-status="error"] {
+  color: var(--color-danger);
+}
+
 .configMap {
   border-left-color: var(--color-warning);
 }

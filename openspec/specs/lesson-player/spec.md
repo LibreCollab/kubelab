@@ -58,10 +58,10 @@ Lessons SHALL provide authored hints while checks are pending and SHALL award th
 - **THEN** the lesson is marked complete and its XP is awarded once
 
 ### Requirement: Cluster visualization
-The lesson SHALL expose a cluster status control and a map view whose resources reflect the same simulator state used by terminal output and checks.
+The lesson SHALL expose a cluster status control and a map view whose resources reflect the same simulator state used by terminal output and checks, including Gateway API (`GatewayClass`, `Gateway`, and `HTTPRoute`) routing relationships when present.
 
 #### Scenario: Mutating command updates the scene
-- **WHEN** a learner runs a successful mutating command
+- **WHEN** a learner runs a successful mutating command (including applying or modifying a `Gateway` or `HTTPRoute`)
 - **THEN** the cluster scene becomes available and can replay the change
 
 #### Scenario: Read-only command does not open the scene
@@ -71,6 +71,10 @@ The lesson SHALL expose a cluster status control and a map view whose resources 
 #### Scenario: Inspector is dismissible
 - **WHEN** the learner opens the cluster status inspector
 - **THEN** the learner can close it without losing lesson or terminal state
+
+#### Scenario: Gateway API routing chain is visible and inspectable
+- **WHEN** a cluster contains `Gateway` or `HTTPRoute` resources and the learner opens the cluster map
+- **THEN** the Routing section displays `Gateway` programming/listener status and `HTTPRoute` parent-to-backend endpoint status, and clicking either card opens its `kubectl describe` output
 
 ### Requirement: Terminal log follow mode
 The terminal SHALL enter follow mode for `kubectl logs -f`, display incoming lines, and ignore normal editing until cancelled.

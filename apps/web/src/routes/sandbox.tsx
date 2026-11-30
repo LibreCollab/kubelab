@@ -1,6 +1,9 @@
 import {
   type KubeConfigMap,
   type KubeDeployment,
+  type KubeGateway,
+  type KubeGatewayClass,
+  type KubeHTTPRoute,
   type KubeIngress,
   type KubeNode,
   type KubeReplicaSet,
@@ -159,6 +162,9 @@ export function SandboxPage() {
               pods={engine.store.list<Pod>("Pod")}
               services={engine.store.list<KubeService>("Service")}
               ingresses={engine.store.list<KubeIngress>("Ingress")}
+              gatewayClasses={engine.store.list<KubeGatewayClass>("GatewayClass")}
+              gateways={engine.store.list<KubeGateway>("Gateway")}
+              httpRoutes={engine.store.list<KubeHTTPRoute>("HTTPRoute")}
               configMaps={engine.store.list<KubeConfigMap>("ConfigMap")}
               secrets={engine.store.list<KubeSecret>("Secret")}
               open={clusterOpen}

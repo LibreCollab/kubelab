@@ -2,6 +2,9 @@ import {
   isPodReady,
   type KubeConfigMap,
   type KubeDeployment,
+  type KubeGateway,
+  type KubeGatewayClass,
+  type KubeHTTPRoute,
   type KubeIngress,
   type KubeNode,
   type KubeReplicaSet,
@@ -19,6 +22,9 @@ export interface ClusterSnapshot {
   pods: Pod[];
   services: KubeService[];
   ingresses: KubeIngress[];
+  gatewayClasses: KubeGatewayClass[];
+  gateways: KubeGateway[];
+  httpRoutes: KubeHTTPRoute[];
   configMaps: KubeConfigMap[];
   secrets: KubeSecret[];
 }
@@ -38,6 +44,9 @@ export function captureSnapshot(engine: SimEngine): ClusterSnapshot {
     pods: engine.store.list<Pod>("Pod"),
     services: engine.store.list<KubeService>("Service"),
     ingresses: engine.store.list<KubeIngress>("Ingress"),
+    gatewayClasses: engine.store.list<KubeGatewayClass>("GatewayClass"),
+    gateways: engine.store.list<KubeGateway>("Gateway"),
+    httpRoutes: engine.store.list<KubeHTTPRoute>("HTTPRoute"),
     configMaps: engine.store.list<KubeConfigMap>("ConfigMap"),
     secrets: engine.store.list<KubeSecret>("Secret"),
   };
@@ -89,6 +98,23 @@ function signature(snapshot: ClusterSnapshot): string {
       ingress.metadata.namespace,
       ingress.metadata.name,
       ingress.spec.rules,
+    ]),
+    gatewayClasses: snapshot.gatewayClasses.map((gatewayClass) => [
+      gatewayClass.metadata.name,
+      gatewayClass.spec?.controllerName,
+    ]),
+    gateways: snapshot.gateways.map((gateway) => [
+      gateway.metadata.namespace,
+      gateway.metadata.name,
+      gateway.spec?.gatewayClassName,
+      gateway.spec?.listeners,
+    ]),
+    httpRoutes: snapshot.httpRoutes.map((route) => [
+      route.metadata.namespace,
+      route.metadata.name,
+      route.spec?.parentRefs,
+      route.spec?.hostnames,
+      route.spec?.rules,
     ]),
     configMaps: snapshot.configMaps.map((configMap) => [
       configMap.metadata.namespace,

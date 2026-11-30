@@ -546,6 +546,41 @@ test("observability lessons expose logs, events, and readiness", async ({ page }
   expect(pageErrors).toEqual([]);
 });
 
+test("Gateway API lesson visualizes Gateway, HTTPRoute, and traffic chain", async ({ page }) => {
+  const pageErrors = trackPageErrors(page);
+  await page.goto("/lesson/gateway-api-101");
+
+  await expect(page.getByTestId("cluster-status")).toHaveAttribute("data-gateways", "1");
+  await expect(page.getByTestId("cluster-status")).toHaveAttribute("data-httproutes", "0");
+
+  await page.locator(".xterm-screen").click();
+  await page.keyboard.type("kubectl apply -f route.yaml");
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByTestId("cluster-status")).toHaveAttribute("data-httproutes", "1");
+  await expect(page.getByTestId("cluster-scene")).toBeVisible();
+  await expect(page.getByTestId("scene-httproute-api-route")).toContainText("envoy");
+  await expect(page.getByTestId("scene-httproute-api-route")).toContainText("gw/web-gw");
+  await expect(page.getByTestId("scene-httproute-api-route")).toContainText("api:80 · 1 ep");
+
+  await page.getByRole("button", { name: "Open full map" }).click();
+  await expect(page.getByTestId("cluster-gateway-web-gw")).toHaveAttribute(
+    "data-programmed",
+    "true",
+  );
+  await expect(page.getByTestId("cluster-httproute-api-route")).toHaveAttribute(
+    "data-attached",
+    "true",
+  );
+
+  await page.getByTestId("cluster-httproute-api-route").getByRole("button").click();
+  await expect(page.getByTestId("cluster-inspector")).toContainText(
+    "kubectl describe httproute api-route",
+  );
+  await expect(page.getByTestId("cluster-inspector")).toContainText("app.example.com");
+  expect(pageErrors).toEqual([]);
+});
+
 test("every lesson route renders without runtime errors", async ({ page }) => {
   test.setTimeout(120_000);
   const lessonIds = readdirSync("packages/content/lessons")
