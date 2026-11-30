@@ -309,7 +309,8 @@
   color: var(--color-text);
 }
 
-.quizSelected .quizKey {
+.quizSelected .quizKey,
+.quizSelected:hover .quizKey {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-accent-ink);

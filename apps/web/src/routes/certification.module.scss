@@ -86,7 +86,8 @@
   color: var(--color-muted);
 }
 
-.runner {
+.runner,
+.review {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
