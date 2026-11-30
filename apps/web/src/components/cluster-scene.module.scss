@@ -203,6 +203,10 @@
   color: var(--color-accent);
 }
 
+.route strong[data-status="error"] {
+  color: var(--color-danger);
+}
+
 .gatewayChain {
   display: flex;
   flex-wrap: wrap;

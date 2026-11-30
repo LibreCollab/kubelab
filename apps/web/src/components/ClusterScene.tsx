@@ -122,8 +122,18 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
   );
   const initialServices = new Set(initial.services.map((service) => objectName(service)));
   const initialIngresses = new Set(initial.ingresses.map((ingress) => objectName(ingress)));
-  const initialGateways = new Set(initial.gateways.map((gateway) => objectName(gateway)));
-  const initialHTTPRoutes = new Set(initial.httpRoutes.map((route) => objectName(route)));
+  const initialGateways = new Map(
+    initial.gateways.map((gateway) => [
+      objectName(gateway),
+      JSON.stringify([gateway.spec?.gatewayClassName, gateway.spec?.listeners]),
+    ]),
+  );
+  const initialHTTPRoutes = new Map(
+    initial.httpRoutes.map((route) => [
+      objectName(route),
+      JSON.stringify([route.spec?.parentRefs, route.spec?.hostnames, route.spec?.rules]),
+    ]),
+  );
   const initialConfigMaps = new Set(initial.configMaps.map((configMap) => objectName(configMap)));
   const initialSecrets = new Set(initial.secrets.map((secret) => objectName(secret)));
   const deploymentKeys = new Set(
@@ -203,6 +213,12 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
         <span>{frame.tick}s</span>
         <span>{frame.pods.length} pods</span>
         <span>{frame.services.length} svc</span>
+        {frame.gateways.length > 0 || frame.httpRoutes.length > 0 ? (
+          <span>
+            {frame.gateways.length} gw · {frame.httpRoutes.length} route
+            {frame.httpRoutes.length === 1 ? "" : "s"}
+          </span>
+        ) : null}
         <span>
           frame {Math.min(frameIndex + 1, scene.frames.length)}/{scene.frames.length}
         </span>
@@ -280,7 +296,7 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
           </article>
         ) : null}
 
-        {frame.httpRoutes.map((route) => {
+        {frame.httpRoutes.flatMap((route) => {
           const parentRef = route.spec?.parentRefs?.[0];
           const parentNs = parentRef?.namespace ?? route.metadata.namespace;
           const parentGateway =
@@ -293,100 +309,140 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
                 );
           const className = parentGateway?.spec?.gatewayClassName;
           const classExists =
-            className !== undefined &&
+            Boolean(className) &&
             frame.gatewayClasses.some((candidate) => candidate.metadata.name === className);
-          const firstRule = route.spec?.rules?.[0];
-          const pathVal = firstRule?.matches?.[0]?.path?.value ?? "/";
-          const backendRef = [...(firstRule?.backendRefs ?? [])]
-            .filter((ref) => (ref.weight ?? 1) > 0)
-            .sort((left, right) => (right.weight ?? 1) - (left.weight ?? 1))[0];
-          const service =
-            backendRef === undefined
-              ? undefined
-              : frame.services.find(
-                  (candidate) =>
-                    candidate.metadata.namespace === route.metadata.namespace &&
-                    candidate.metadata.name === backendRef.name,
-                );
-          const portMatch =
-            service !== undefined &&
-            backendRef !== undefined &&
-            (service.spec.ports ?? []).some((port) => port.port === backendRef.port);
-          const endpoints =
-            service === undefined ? 0 : serviceEndpoints(service, frame.pods).length;
           const gwStatus = parentGateway !== undefined && classExists ? "ok" : "error";
-          const svcStatus =
-            service === undefined || !portMatch ? "error" : endpoints === 0 ? "warn" : "ok";
-          return (
-            <motion.div
-              layout
-              key={`httproute-${objectName(route)}`}
-              className={styles.gatewayChain}
-              data-testid={`scene-httproute-${route.metadata.name}`}
-              data-new={!initialHTTPRoutes.has(objectName(route))}
-              initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <span className={styles.hop} data-status={classExists ? "ok" : "error"}>
-                {className ?? "no-class"}
-              </span>
-              <span className={styles.arrow} aria-hidden="true">
-                →
-              </span>
-              <span className={styles.hop} data-status={gwStatus}>
-                gw/{parentRef?.name ?? "<none>"}
-              </span>
-              <span className={styles.arrow} aria-hidden="true">
-                →
-              </span>
-              <span className={styles.hop} data-status={gwStatus}>
-                {route.metadata.name} ({pathVal})
-              </span>
-              <span className={styles.arrow} aria-hidden="true">
-                →
-              </span>
-              <span className={styles.hop} data-status={svcStatus}>
-                {backendRef?.name ?? "<none>"}
-                {backendRef?.port !== undefined ? `:${backendRef.port}` : ""} · {endpoints} ep
-              </span>
-            </motion.div>
-          );
+          const parentLabel =
+            parentRef === undefined
+              ? "<none>"
+              : parentNs !== route.metadata.namespace
+                ? `${parentNs}/${parentRef.name}`
+                : parentRef.name;
+          const isRouteChanged =
+            initialHTTPRoutes.get(objectName(route)) !==
+            JSON.stringify([route.spec?.parentRefs, route.spec?.hostnames, route.spec?.rules]);
+          const rules = route.spec?.rules ?? [];
+          const effectiveRules = rules.length > 0 ? rules : [undefined];
+
+          return effectiveRules.map((rule, ruleIndex) => {
+            const pathLabel =
+              rule === undefined
+                ? "no rules"
+                : (rule.matches ?? []).map((match) => match.path?.value ?? "/").join(", ") || "/";
+            const activeBackends = [...(rule?.backendRefs ?? [])]
+              .filter((ref) => (ref.weight ?? 1) > 0)
+              .sort((left, right) => (right.weight ?? 1) - (left.weight ?? 1));
+            const backendRef = activeBackends[0];
+            const extraBackends = Math.max(0, activeBackends.length - 1);
+            const service =
+              backendRef === undefined
+                ? undefined
+                : frame.services.find(
+                    (candidate) =>
+                      candidate.metadata.namespace === route.metadata.namespace &&
+                      candidate.metadata.name === backendRef.name,
+                  );
+            const portMatch =
+              service !== undefined &&
+              backendRef !== undefined &&
+              (service.spec.ports ?? []).some((port) => port.port === backendRef.port);
+            const endpoints =
+              service === undefined ? 0 : serviceEndpoints(service, frame.pods).length;
+            const svcStatus =
+              rule === undefined || service === undefined || !portMatch
+                ? "error"
+                : endpoints === 0
+                  ? "warn"
+                  : "ok";
+            const backendStatusLabel =
+              rule === undefined
+                ? "no backend"
+                : service === undefined
+                  ? "missing svc"
+                  : !portMatch
+                    ? "port mismatch"
+                    : `${endpoints} ep`;
+            return (
+              <motion.div
+                layout
+                key={`httproute-${objectName(route)}-${pathLabel}-${backendRef?.name ?? "none"}-${backendRef?.port ?? ""}-${JSON.stringify(rule?.backendRefs ?? [])}`}
+                className={styles.gatewayChain}
+                data-testid={
+                  ruleIndex === 0
+                    ? `scene-httproute-${route.metadata.name}`
+                    : `scene-httproute-${route.metadata.name}-${ruleIndex}`
+                }
+                data-new={isRouteChanged}
+                initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <span className={styles.hop} data-status={classExists ? "ok" : "error"}>
+                  {className || "no-class"}
+                </span>
+                <span className={styles.arrow} aria-hidden="true">
+                  →
+                </span>
+                <span className={styles.hop} data-status={gwStatus}>
+                  gw/{parentLabel}
+                </span>
+                <span className={styles.arrow} aria-hidden="true">
+                  →
+                </span>
+                <span className={styles.hop} data-status={gwStatus}>
+                  {objectName(route)} ({pathLabel})
+                </span>
+                <span className={styles.arrow} aria-hidden="true">
+                  →
+                </span>
+                <span className={styles.hop} data-status={svcStatus}>
+                  {backendRef?.name ?? "<none>"}
+                  {backendRef?.port !== undefined ? `:${backendRef.port}` : ""}
+                  {extraBackends > 0 ? ` (+${extraBackends})` : ""} · {backendStatusLabel}
+                </span>
+              </motion.div>
+            );
+          });
         })}
 
         {frame.gateways
           .filter(
             (gateway) =>
-              !frame.httpRoutes.some((route) => {
-                const ref = route.spec?.parentRefs?.[0];
-                return (
-                  ref?.name === gateway.metadata.name &&
-                  (ref.namespace ?? route.metadata.namespace) === gateway.metadata.namespace
-                );
-              }),
+              !frame.httpRoutes.some((route) =>
+                (route.spec?.parentRefs ?? []).some(
+                  (ref) =>
+                    ref.name === gateway.metadata.name &&
+                    (ref.namespace ?? route.metadata.namespace) === gateway.metadata.namespace,
+                ),
+              ),
           )
           .map((gateway) => {
             const className = gateway.spec?.gatewayClassName;
             const programmed =
-              className !== undefined &&
+              Boolean(className) &&
               frame.gatewayClasses.some((candidate) => candidate.metadata.name === className);
             const listenerSummary = (gateway.spec?.listeners ?? [])
               .map((listener) => `${listener.protocol}:${listener.port}`)
               .join(", ");
+            const isGatewayChanged =
+              initialGateways.get(objectName(gateway)) !==
+              JSON.stringify([gateway.spec?.gatewayClassName, gateway.spec?.listeners]);
             return (
               <motion.div
                 layout
                 key={`gateway-${objectName(gateway)}`}
                 className={styles.route}
                 data-testid={`scene-gateway-${gateway.metadata.name}`}
-                data-new={!initialGateways.has(objectName(gateway))}
+                data-new={isGatewayChanged}
                 initial={reduceMotion ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
               >
                 <span>Gateway {objectName(gateway)}</span>
                 <span>{listenerSummary || className || "<none>"}</span>
-                <strong>{programmed ? "Programmed" : "Unprogrammed"}</strong>
+                <strong data-status={programmed ? "ok" : "error"}>
+                  {programmed ? "Programmed" : "Unprogrammed"}
+                </strong>
               </motion.div>
             );
           })}

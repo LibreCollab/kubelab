@@ -433,6 +433,8 @@ export function ClusterMap({
                 data-deployments={deployments.length}
                 data-services={services.length}
                 data-ingresses={ingresses.length}
+                data-gateways={gateways.length}
+                data-httproutes={httpRoutes.length}
                 data-configmaps={configMaps.length}
                 data-secrets={secrets.length}
               >
@@ -442,6 +444,7 @@ export function ClusterMap({
                     <p>
                       {readyNodes}/{nodes.length} nodes · {pods.length} pods · {services.length} svc
                       {ingresses.length > 0 ? ` · ${ingresses.length} ingress` : ""}
+                      {gatewaySummary}
                     </p>
                   </div>
                   <div className={styles.headActions}>
@@ -756,19 +759,23 @@ export function ClusterMap({
                                   {programmed ? "Programmed" : "Unprogrammed"}
                                 </span>
                               </div>
-                              <p className={styles.selector}>class: {className ?? "<none>"}</p>
-                              {listeners.map((listener) => {
-                                const tlsSecret = listener.tls?.certificateRefs?.[0]?.name;
-                                return (
-                                  <p
-                                    key={`${listener.name}-${listener.port}`}
-                                    className={styles.selector}
-                                  >
-                                    {listener.protocol}:{listener.port}
-                                    {tlsSecret !== undefined ? ` · TLS (${tlsSecret})` : ""}
-                                  </p>
-                                );
-                              })}
+                              <p className={styles.selector}>class: {className || "<none>"}</p>
+                              {listeners.length === 0 ? (
+                                <p className={styles.selector}>no listeners</p>
+                              ) : (
+                                listeners.map((listener) => {
+                                  const tlsSecret = listener.tls?.certificateRefs?.[0]?.name;
+                                  return (
+                                    <p
+                                      key={`${listener.name}-${listener.protocol}-${listener.port}-${tlsSecret ?? ""}`}
+                                      className={styles.selector}
+                                    >
+                                      {listener.protocol}:{listener.port}
+                                      {tlsSecret !== undefined ? ` · TLS (${tlsSecret})` : ""}
+                                    </p>
+                                  );
+                                })
+                              )}
                             </article>
                           );
                         })}
@@ -786,13 +793,20 @@ export function ClusterMap({
                                 );
                           const parentProgrammed =
                             parentGateway !== undefined &&
-                            parentGateway.spec?.gatewayClassName !== undefined &&
+                            Boolean(parentGateway.spec?.gatewayClassName) &&
                             gatewayClasses.some(
                               (candidate) =>
                                 candidate.metadata.name === parentGateway.spec?.gatewayClassName,
                             );
                           const attached = parentGateway !== undefined && parentProgrammed;
+                          const parentLabel =
+                            parentGateway === undefined
+                              ? ""
+                              : parentNs !== route.metadata.namespace
+                                ? `${parentNs}/${parentGateway.metadata.name}`
+                                : parentGateway.metadata.name;
                           const hostLabel = (route.spec?.hostnames ?? []).join(", ") || "*";
+                          const rules = route.spec?.rules ?? [];
                           return (
                             <article
                               key={key(route.metadata.namespace, route.metadata.name)}
@@ -829,67 +843,80 @@ export function ClusterMap({
                                   {parentGateway === undefined
                                     ? "502 No Gateway"
                                     : parentProgrammed
-                                      ? `→ ${parentGateway.metadata.name}`
+                                      ? `→ ${parentLabel}`
                                       : "502 Unprogrammed"}
                                 </span>
                               </div>
-                              {(route.spec?.rules ?? []).map((rule, ruleIndex) => {
-                                const pathVal = rule.matches?.[0]?.path?.value ?? "/";
-                                const backendRef = [...(rule.backendRefs ?? [])]
-                                  .filter((ref) => (ref.weight ?? 1) > 0)
-                                  .sort(
-                                    (left, right) => (right.weight ?? 1) - (left.weight ?? 1),
-                                  )[0];
-                                const service =
-                                  backendRef === undefined
-                                    ? undefined
-                                    : services.find(
-                                        (candidate) =>
-                                          candidate.metadata.namespace ===
-                                            route.metadata.namespace &&
-                                          candidate.metadata.name === backendRef.name,
-                                      );
-                                const portMatch =
-                                  service !== undefined &&
-                                  backendRef !== undefined &&
-                                  (service.spec.ports ?? []).some(
-                                    (port) => port.port === backendRef.port,
+                              {rules.length === 0 ? (
+                                <p className={styles.selector}>no rules</p>
+                              ) : (
+                                rules.map((rule) => {
+                                  const pathLabel =
+                                    (rule.matches ?? [])
+                                      .map((match) => match.path?.value ?? "/")
+                                      .join(", ") || "/";
+                                  const activeBackends = [...(rule.backendRefs ?? [])]
+                                    .filter((ref) => (ref.weight ?? 1) > 0)
+                                    .sort(
+                                      (left, right) => (right.weight ?? 1) - (left.weight ?? 1),
+                                    );
+                                  const backendRef = activeBackends[0];
+                                  const extraBackends = Math.max(0, activeBackends.length - 1);
+                                  const service =
+                                    backendRef === undefined
+                                      ? undefined
+                                      : services.find(
+                                          (candidate) =>
+                                            candidate.metadata.namespace ===
+                                              route.metadata.namespace &&
+                                            candidate.metadata.name === backendRef.name,
+                                        );
+                                  const portMatch =
+                                    service !== undefined &&
+                                    backendRef !== undefined &&
+                                    (service.spec.ports ?? []).some(
+                                      (port) => port.port === backendRef.port,
+                                    );
+                                  const endpoints =
+                                    service === undefined
+                                      ? []
+                                      : pods.filter(
+                                          (pod) =>
+                                            Object.keys(service.spec.selector).length > 0 &&
+                                            pod.metadata.namespace === service.metadata.namespace &&
+                                            isPodReady(pod) &&
+                                            matchesLabels(
+                                              pod.metadata.labels,
+                                              service.spec.selector,
+                                            ),
+                                        );
+                                  const hopStatus =
+                                    !attached || service === undefined || !portMatch
+                                      ? "error"
+                                      : endpoints.length === 0
+                                        ? "warn"
+                                        : "ok";
+                                  return (
+                                    <p
+                                      key={`${pathLabel}-${backendRef?.name ?? "none"}-${backendRef?.port ?? ""}-${JSON.stringify(rule.backendRefs ?? [])}`}
+                                      className={styles.selector}
+                                      data-hop-status={hopStatus}
+                                      data-service={backendRef?.name ?? ""}
+                                      data-endpoints={endpoints.length}
+                                    >
+                                      {hostLabel}
+                                      {pathLabel} → {backendRef?.name ?? "<none>"}
+                                      {backendRef?.port !== undefined ? `:${backendRef.port}` : ""}
+                                      {extraBackends > 0 ? ` (+${extraBackends})` : ""} ·{" "}
+                                      {service === undefined
+                                        ? "missing svc"
+                                        : !portMatch
+                                          ? "port mismatch"
+                                          : `${endpoints.length} ep`}
+                                    </p>
                                   );
-                                const endpoints =
-                                  service === undefined
-                                    ? []
-                                    : pods.filter(
-                                        (pod) =>
-                                          Object.keys(service.spec.selector).length > 0 &&
-                                          pod.metadata.namespace === service.metadata.namespace &&
-                                          isPodReady(pod) &&
-                                          matchesLabels(pod.metadata.labels, service.spec.selector),
-                                      );
-                                const hopStatus =
-                                  !attached || service === undefined || !portMatch
-                                    ? "error"
-                                    : endpoints.length === 0
-                                      ? "warn"
-                                      : "ok";
-                                return (
-                                  <p
-                                    key={`${pathVal}-${backendRef?.name ?? ruleIndex}`}
-                                    className={styles.selector}
-                                    data-hop-status={hopStatus}
-                                    data-service={backendRef?.name ?? ""}
-                                    data-endpoints={endpoints.length}
-                                  >
-                                    {hostLabel}
-                                    {pathVal} → {backendRef?.name ?? "<none>"}
-                                    {backendRef?.port !== undefined ? `:${backendRef.port}` : ""} ·{" "}
-                                    {service === undefined
-                                      ? "missing svc"
-                                      : !portMatch
-                                        ? "port mismatch"
-                                        : `${endpoints.length} ep`}
-                                  </p>
-                                );
-                              })}
+                                })
+                              )}
                             </article>
                           );
                         })}
