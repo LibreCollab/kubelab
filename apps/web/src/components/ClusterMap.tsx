@@ -48,6 +48,15 @@ function key(namespace: string, name: string): string {
   return `${namespace}/${name}`;
 }
 
+function makeKeyDisambiguator(): (base: string) => string {
+  const counts = new Map<string, number>();
+  return (base: string) => {
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    return seen === 0 ? base : `${base}#${seen}`;
+  };
+}
+
 function objectName(object: { metadata: { name: string; namespace: string } }): string {
   return object.metadata.namespace === "default"
     ? object.metadata.name
@@ -723,6 +732,7 @@ export function ClusterMap({
                               (candidate) => candidate.metadata.name === className,
                             );
                           const listeners = gateway.spec?.listeners ?? [];
+                          const nextListenerKey = makeKeyDisambiguator();
                           return (
                             <article
                               key={key(gateway.metadata.namespace, gateway.metadata.name)}
@@ -767,7 +777,9 @@ export function ClusterMap({
                                   const tlsSecret = listener.tls?.certificateRefs?.[0]?.name;
                                   return (
                                     <p
-                                      key={`${listener.name}-${listener.protocol}-${listener.port}-${tlsSecret ?? ""}`}
+                                      key={nextListenerKey(
+                                        `${listener.name}-${listener.protocol}-${listener.port}-${tlsSecret ?? ""}`,
+                                      )}
                                       className={styles.selector}
                                     >
                                       {listener.protocol}:{listener.port}
@@ -807,6 +819,7 @@ export function ClusterMap({
                                 : parentGateway.metadata.name;
                           const hostLabel = (route.spec?.hostnames ?? []).join(", ") || "*";
                           const rules = route.spec?.rules ?? [];
+                          const nextRuleKey = makeKeyDisambiguator();
                           return (
                             <article
                               key={key(route.metadata.namespace, route.metadata.name)}
@@ -898,7 +911,9 @@ export function ClusterMap({
                                         : "ok";
                                   return (
                                     <p
-                                      key={`${pathLabel}-${backendRef?.name ?? "none"}-${backendRef?.port ?? ""}-${JSON.stringify(rule.backendRefs ?? [])}`}
+                                      key={nextRuleKey(
+                                        `${pathLabel}-${backendRef?.name ?? "none"}-${backendRef?.port ?? ""}-${JSON.stringify(rule.backendRefs ?? [])}`,
+                                      )}
                                       className={styles.selector}
                                       data-hop-status={hopStatus}
                                       data-service={backendRef?.name ?? ""}
@@ -908,11 +923,13 @@ export function ClusterMap({
                                       {pathLabel} → {backendRef?.name ?? "<none>"}
                                       {backendRef?.port !== undefined ? `:${backendRef.port}` : ""}
                                       {extraBackends > 0 ? ` (+${extraBackends})` : ""} ·{" "}
-                                      {service === undefined
-                                        ? "missing svc"
-                                        : !portMatch
-                                          ? "port mismatch"
-                                          : `${endpoints.length} ep`}
+                                      {backendRef === undefined
+                                        ? "no backend"
+                                        : service === undefined
+                                          ? "missing svc"
+                                          : !portMatch
+                                            ? "port mismatch"
+                                            : `${endpoints.length} ep`}
                                     </p>
                                   );
                                 })

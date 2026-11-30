@@ -24,6 +24,15 @@ function objectName(object: { metadata: { name: string; namespace: string } }): 
     : `${object.metadata.namespace}/${object.metadata.name}`;
 }
 
+function makeKeyDisambiguator(): (base: string) => string {
+  const counts = new Map<string, number>();
+  return (base: string) => {
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    return seen === 0 ? base : `${base}#${seen}`;
+  };
+}
+
 function podState(pod: Pod): string {
   if (isPodReady(pod)) {
     return "running";
@@ -312,17 +321,17 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
             Boolean(className) &&
             frame.gatewayClasses.some((candidate) => candidate.metadata.name === className);
           const gwStatus = parentGateway !== undefined && classExists ? "ok" : "error";
-          const parentLabel =
-            parentRef === undefined
-              ? "<none>"
-              : parentNs !== route.metadata.namespace
-                ? `${parentNs}/${parentRef.name}`
-                : parentRef.name;
+          const parentLabel = !parentRef?.name
+            ? "<none>"
+            : parentNs !== route.metadata.namespace
+              ? `${parentNs}/${parentRef.name}`
+              : parentRef.name;
           const isRouteChanged =
             initialHTTPRoutes.get(objectName(route)) !==
             JSON.stringify([route.spec?.parentRefs, route.spec?.hostnames, route.spec?.rules]);
           const rules = route.spec?.rules ?? [];
           const effectiveRules = rules.length > 0 ? rules : [undefined];
+          const nextRuleKey = makeKeyDisambiguator();
 
           return effectiveRules.map((rule, ruleIndex) => {
             const pathLabel =
@@ -349,13 +358,13 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
             const endpoints =
               service === undefined ? 0 : serviceEndpoints(service, frame.pods).length;
             const svcStatus =
-              rule === undefined || service === undefined || !portMatch
+              rule === undefined || backendRef === undefined || service === undefined || !portMatch
                 ? "error"
                 : endpoints === 0
                   ? "warn"
                   : "ok";
             const backendStatusLabel =
-              rule === undefined
+              rule === undefined || backendRef === undefined
                 ? "no backend"
                 : service === undefined
                   ? "missing svc"
@@ -365,7 +374,9 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
             return (
               <motion.div
                 layout
-                key={`httproute-${objectName(route)}-${pathLabel}-${backendRef?.name ?? "none"}-${backendRef?.port ?? ""}-${JSON.stringify(rule?.backendRefs ?? [])}`}
+                key={nextRuleKey(
+                  `httproute-${objectName(route)}-${pathLabel}-${backendRef?.name ?? "none"}-${backendRef?.port ?? ""}-${JSON.stringify(rule?.backendRefs ?? [])}`,
+                )}
                 className={styles.gatewayChain}
                 data-testid={
                   ruleIndex === 0
@@ -408,13 +419,14 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
         {frame.gateways
           .filter(
             (gateway) =>
-              !frame.httpRoutes.some((route) =>
-                (route.spec?.parentRefs ?? []).some(
-                  (ref) =>
-                    ref.name === gateway.metadata.name &&
-                    (ref.namespace ?? route.metadata.namespace) === gateway.metadata.namespace,
-                ),
-              ),
+              !frame.httpRoutes.some((route) => {
+                const ref = route.spec?.parentRefs?.[0];
+                return (
+                  Boolean(ref?.name) &&
+                  ref?.name === gateway.metadata.name &&
+                  (ref.namespace ?? route.metadata.namespace) === gateway.metadata.namespace
+                );
+              }),
           )
           .map((gateway) => {
             const className = gateway.spec?.gatewayClassName;
