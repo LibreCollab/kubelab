@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Kubelab">
-  <rect width="32" height="32" rx="8" fill="#4ad99b" />
-  <path d="M10 8v16M10 17l9-9M12 16l7 8" fill="none" stroke="#171923" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Kubelab">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#141417" stroke="#303038" stroke-width="2.5" />
+  <polygon points="32,14 47.59,23 47.59,41 32,50 16.41,41 16.41,23" stroke="#60a5fa" stroke-width="2.6" stroke-linejoin="round" opacity="0.88" />
+  <path d="M32 14 L32 32 M47.59 41 L32 32 M16.41 41 L32 32" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" opacity="0.62" />
+  <circle cx="32" cy="32" r="5.5" fill="#60a5fa" stroke="#eceae4" stroke-width="2.2" />
+  <circle cx="32" cy="14" r="3.6" fill="#18181c" stroke="#eceae4" stroke-width="2" />
+  <circle cx="47.59" cy="41" r="3.6" fill="#18181c" stroke="#eceae4" stroke-width="2" />
+  <circle cx="16.41" cy="41" r="3.6" fill="#18181c" stroke="#eceae4" stroke-width="2" />
 </svg>

@@ -117,7 +117,7 @@ export function PracticePage() {
               : "Nice work. Your next reviews are scheduled automatically."}
           </p>
           <div className={styles.resultActions}>
-            <Link className={styles.secondaryLink} to="/exam/$trackId" params={{ trackId: "kcna" }}>
+            <Link className={styles.primaryLink} to="/exam/$trackId" params={{ trackId: "kcna" }}>
               Start KCNA mock exam
             </Link>
             <Link className={styles.secondaryLink} to="/">

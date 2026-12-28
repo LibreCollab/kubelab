@@ -111,9 +111,14 @@ export function LessonPage() {
   if (lesson === undefined) {
     return (
       <div className={styles.page}>
-        <h1>Lesson not found</h1>
-        <p className={styles.unit}>No lesson with id “{lessonId}”.</p>
-        <Link to="/">Back to the roadmap</Link>
+        <section className={styles.notFound}>
+          <p className={styles.unit}>404 · Lesson</p>
+          <h1>Lesson not found</h1>
+          <p className={styles.notFoundCopy}>No lesson matches id “{lessonId}”.</p>
+          <Link className={styles.nextLesson} to="/">
+            Back to roadmap
+          </Link>
+        </section>
       </div>
     );
   }
@@ -345,6 +350,25 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
         </div>
       </div>
 
+      {completed ? (
+        <div className={styles.completeBar}>
+          <span>Lesson complete · +{lesson.xp} XP</span>
+          {nextLesson ? (
+            <Link
+              className={styles.nextLesson}
+              to="/lesson/$lessonId"
+              params={{ lessonId: nextLesson.id }}
+            >
+              Next: {nextLesson.title}
+            </Link>
+          ) : (
+            <Link className={styles.nextLesson} to="/">
+              Back to roadmap
+            </Link>
+          )}
+        </div>
+      ) : null}
+
       <div className={cx(styles.layout, !interactive && styles.singleColumn)}>
         <article className={styles.panel}>
           {/* biome-ignore lint/security/noDangerouslySetInnerHtml: HTML is sanitized with DOMPurify */}
@@ -425,8 +449,7 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
               <h2 className={styles.srOnly}>Simulated cluster terminal</h2>
               <div className={styles.terminalHead}>
                 <span className={styles.dot} aria-hidden="true" />
-                <span>cluster: kubelab</span>
-                <span className={styles.liveStatus}>live</span>
+                <span className={styles.terminalTitle}>cluster: kubelab</span>
                 <ClusterMap
                   engine={engine}
                   nodes={engine.store.list<KubeNode>("Node")}
@@ -492,25 +515,6 @@ function LessonPlayer({ lesson }: { lesson: Lesson }) {
           />
         ) : null}
       </AnimatePresence>
-
-      {completed ? (
-        <div className={styles.completeBar}>
-          <span>Lesson complete · +{lesson.xp} XP</span>
-          {nextLesson ? (
-            <Link
-              className={styles.nextLesson}
-              to="/lesson/$lessonId"
-              params={{ lessonId: nextLesson.id }}
-            >
-              Next: {nextLesson.title}
-            </Link>
-          ) : (
-            <Link className={styles.nextLesson} to="/">
-              Back to roadmap
-            </Link>
-          )}
-        </div>
-      ) : null}
     </div>
   );
 }

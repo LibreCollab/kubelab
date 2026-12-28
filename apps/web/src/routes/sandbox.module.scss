@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 1.5rem;
   max-width: 1120px;
   margin: 0 auto;
 }
@@ -12,51 +12,66 @@
   gap: var(--space-4);
   align-items: flex-end;
   justify-content: space-between;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .eyebrow {
-  margin: 0 0 var(--space-1);
-  color: var(--color-accent);
+  margin: 0 0 0.3rem;
+  color: var(--color-subtle);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .title {
   margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  letter-spacing: -0.03em;
+  color: var(--color-text);
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 3.6vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
 }
 
 .subtitle {
-  margin: var(--space-2) 0 0;
-  max-width: 58ch;
-  color: var(--color-subtle);
-  font-size: 0.95rem;
+  margin: 0.45rem 0 0;
+  max-width: 60ch;
+  color: var(--color-muted);
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.04rem;
+  line-height: 1.5;
 }
 
 .presetRow {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 2px;
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 3px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
 }
 
 .presetButton {
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-family: var(--font-mono);
+  padding: 0.36rem 0.72rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-muted);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
+  font-weight: 500;
   cursor: pointer;
+  transition:
+    background var(--duration-fast) ease,
+    color var(--duration-fast) ease;
 
   &:hover {
-    border-color: var(--color-accent);
+    color: var(--color-text);
   }
 
   &:focus-visible {
@@ -66,9 +81,13 @@
 }
 
 .presetActive {
-  border-color: var(--color-accent);
-  background: rgb(74 217 155 / 12%);
-  color: var(--color-accent);
+  background: var(--color-ink-btn);
+  color: var(--color-ink-btn-fg);
+  font-weight: 600;
+
+  &:hover {
+    color: var(--color-ink-btn-fg);
+  }
 }
 
 .workspace {
@@ -80,12 +99,13 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 0.85rem;
   min-width: 0;
-  padding: var(--space-4);
+  padding: 1.15rem 1.25rem;
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
 .controls {
@@ -94,37 +114,49 @@
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .controlGroup {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0.45rem;
   align-items: center;
 }
 
 .tickBadge {
+  padding: 0.2rem 0.5rem;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--color-subtle);
+  font-size: 0.74rem;
+  color: var(--color-muted);
+}
+
+.terminalFrame {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
 .suggestions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0.45rem;
   align-items: center;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--color-subtle);
 
   code {
-    padding: 0.15rem 0.45rem;
+    padding: 0.14rem 0.45rem;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-2);
+    border-radius: 4px;
+    background: var(--color-surface-3);
     color: var(--color-text);
     font-family: var(--font-mono);
-    font-size: 0.76rem;
-    word-break: break-all;
+    font-size: 0.74rem;
+    overflow-wrap: anywhere;
   }
 }

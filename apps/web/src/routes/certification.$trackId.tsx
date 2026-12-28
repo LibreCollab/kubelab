@@ -99,8 +99,13 @@ function CertificationRoadmapView({ trackId }: { trackId: string }) {
   if (exam === undefined) {
     return (
       <div className={styles.page}>
-        <h1>Certification track not found</h1>
-        <Link to="/">Back to the roadmap</Link>
+        <section className={styles.introCard}>
+          <p className={styles.eyebrow}>404 · Certification</p>
+          <h1>Certification track not found</h1>
+          <Link className={styles.primaryLink} to="/">
+            Back to the roadmap
+          </Link>
+        </section>
       </div>
     );
   }

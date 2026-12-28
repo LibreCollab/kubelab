@@ -249,6 +249,8 @@ export function ManifestEditor({
               className={styles.diffView}
               data-testid="manifest-diff"
               aria-label="YAML diff preview"
+              /* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable diff region must be keyboard-focusable */
+              tabIndex={0}
             >
               {!hasChanges ? (
                 <p className={styles.diffEmpty}>No unsaved changes in {activeFile}.</p>

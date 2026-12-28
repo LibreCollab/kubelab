@@ -145,16 +145,31 @@ test("theme toggle switches to light theme, persists across reload, and passes a
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  const themeColor = page.locator('meta[name="theme-color"]');
+  await expect(themeColor).toHaveAttribute("content", "#111113");
+
   const toggle = page.getByTestId("theme-toggle");
   await toggle.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(themeColor).toHaveAttribute("content", "#faf9f6");
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(themeColor).toHaveAttribute("content", "#faf9f6");
 
-  const axe = await new AxeBuilder({ page }).analyze();
-  const serious = axe.violations.filter(
+  const axeLight = await new AxeBuilder({ page }).analyze();
+  const seriousLight = axeLight.violations.filter(
     (violation) => violation.impact === "serious" || violation.impact === "critical",
   );
-  expect(serious).toEqual([]);
+  expect(seriousLight).toEqual([]);
+
+  await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(themeColor).toHaveAttribute("content", "#111113");
+
+  const axeDark = await new AxeBuilder({ page }).analyze();
+  const seriousDark = axeDark.violations.filter(
+    (violation) => violation.impact === "serious" || violation.impact === "critical",
+  );
+  expect(seriousDark).toEqual([]);
 });

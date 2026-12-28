@@ -13,8 +13,9 @@ context: |
   lesson checks, and visualizations must read the same cluster state.
   Commands: pnpm dev, pnpm check, pnpm test:e2e, pnpm build. Material UI or
   behavior changes require unit tests; browser flows require Playwright.
-  Keep the existing dark blueprint/arcade design language, CSS Modules/Sass,
-  strict TypeScript, and no Tailwind.
+  Keep the LibreCollab editorial dark/light design language (warm charcoal/paper
+  neutrals, Newsreader/Inter/JetBrains Mono, flat architectural surfaces),
+  CSS Modules/Sass, strict TypeScript, and no Tailwind.
 
 rules:
   proposal:

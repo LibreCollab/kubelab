@@ -203,7 +203,7 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
       exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 8, scale: 0.98 }}
       transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
     >
-      <header className={styles.sceneHead}>
+      <div className={styles.sceneHead}>
         <div>
           <span className={styles.eyebrow}>Change applied</span>
           <code>{scene.command.replace(/^kubectl\s+/, "")}</code>
@@ -216,7 +216,7 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
         >
           ×
         </button>
-      </header>
+      </div>
 
       <div className={styles.summary}>
         <span>{frame.tick}s</span>
@@ -527,7 +527,7 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
         {!hasResources ? <p className={styles.empty}>No visible resources yet.</p> : null}
       </motion.div>
 
-      <footer className={styles.footer}>
+      <div className={styles.footer}>
         <button
           type="button"
           className={styles.replay}
@@ -539,7 +539,7 @@ export function ClusterScene({ scene, onClose, onOpenFull }: ClusterSceneProps) 
         <button type="button" className={styles.openFull} onClick={onOpenFull}>
           Open full map
         </button>
-      </footer>
+      </div>
     </motion.aside>
   );
 }

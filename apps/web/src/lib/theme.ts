@@ -18,7 +18,7 @@ export function applyTheme(theme: ThemeMode): void {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (meta !== null) {
-    meta.content = theme === "light" ? "#f3f7f4" : "#171923";
+    meta.content = theme === "light" ? "#faf9f6" : "#111113";
   }
   try {
     window.localStorage.setItem(STORAGE_KEY, theme);

@@ -447,7 +447,7 @@ export function ClusterMap({
                 data-configmaps={configMaps.length}
                 data-secrets={secrets.length}
               >
-                <header className={styles.mapHead}>
+                <div className={styles.mapHead}>
                   <div>
                     <h2>Cluster state</h2>
                     <p>
@@ -471,7 +471,7 @@ export function ClusterMap({
                       Close
                     </button>
                   </div>
-                </header>
+                </div>
                 <section className={styles.mapBody} aria-label="Cluster resources">
                   {engine !== undefined && activeResource !== null ? (
                     <section
@@ -520,7 +520,10 @@ export function ClusterMap({
                           </button>
                         </div>
                       </div>
-                      <pre className={styles.inspectorOutput}>{inspectOutput}</pre>
+                      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable code output must be keyboard-focusable */}
+                      <pre className={styles.inspectorOutput} tabIndex={0}>
+                        {inspectOutput}
+                      </pre>
                     </section>
                   ) : null}
                   <div className={styles.nodes}>

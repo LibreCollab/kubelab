@@ -7,7 +7,6 @@ import {
 } from "@kubelab/content/curriculum";
 import { Button, cx } from "@kubelab/ui";
 import { Link } from "@tanstack/react-router";
-import { motion, useReducedMotion } from "motion/react";
 import { type ChangeEvent, useRef, useState } from "react";
 
 import { buildLessonAccess, currentLessonId, type LessonAccess } from "../lib/progress";
@@ -86,7 +85,6 @@ function LessonRows({
 }
 
 export function HomePage() {
-  const reduceMotion = useReducedMotion();
   const { rows, loading, xp, streak, completed, refresh, reset, lastLessonId } = useProgress();
   const importInputRef = useRef<HTMLInputElement>(null);
   const [backupMessage, setBackupMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -159,21 +157,24 @@ export function HomePage() {
 
   return (
     <div className={styles.page}>
-      <motion.section
-        className={styles.hero}
-        initial={reduceMotion ? false : { opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-      >
+      <section className={styles.hero}>
         <div className={styles.heroGrid}>
           <div className={styles.heroCopy}>
-            <p className={styles.eyebrow}>Zero → certified</p>
-            <h1 className={styles.title}>
-              Learn Kubernetes by <span className={styles.titleAccent}>running it.</span>
-            </h1>
+            <p className={styles.eyebrow}>
+              <span>Kubernetes</span>
+              <span className={styles.kickerSep} aria-hidden="true">
+                ·
+              </span>
+              <span>{coreUnits.length} Core Units</span>
+              <span className={styles.kickerSep} aria-hidden="true">
+                ·
+              </span>
+              <span>KCNA to CKS</span>
+            </p>
+            <h1 className={styles.title}>Learn Kubernetes by running it.</h1>
             <p className={styles.lede}>
-              Short theory, real kubectl in a simulated cluster, and animations that show what
-              happens under the hood - from your first Pod to CKA-level troubleshooting.
+              Concise theory, real kubectl commands against a deterministic in-browser cluster, and
+              live topology inspection—from your first Pod to CKA-level troubleshooting.
             </p>
             <div className={styles.actions}>
               {firstLesson ? (
@@ -185,42 +186,48 @@ export function HomePage() {
                   Start the first lesson
                 </Link>
               ) : null}
-              <span className={styles.meta}>No signup · runs in your browser</span>
-            </div>
-            <div className={styles.heroTags} aria-hidden="true">
-              <span>kubectl</span>
-              <span>simulated cluster</span>
-              <span>CKA → CKS</span>
+              <span className={styles.meta}>No signup · runs locally in your browser</span>
             </div>
           </div>
 
           <aside className={styles.preview} aria-hidden="true">
             <div className={styles.previewBar}>
-              <span className={styles.windowDots}>
-                <i />
-                <i />
-                <i />
-              </span>
               <span className={styles.previewTitle}>cluster: kubelab</span>
-              <span className={styles.live}>live</span>
+              <span className={styles.previewKind}>kubectl</span>
             </div>
             <pre className={styles.previewCode}>
+              <span className={styles.prompt}>$</span> kubectl create deploy web --image=nginx{"\n"}
+              deployment.apps/web created{"\n"}
               <span className={styles.prompt}>$</span> kubectl get pods{"\n"}
-              NAME{"   "}READY{"   "}STATUS{"\n"}
-              web{"    "}1/1{"     "}
+              NAME{"           "}READY{"   "}STATUS{"\n"}
+              web-7d8f9-a1{"   "}1/1{"     "}
               <span className={styles.ok}>Running</span>
               {"\n"}
-              api{"    "}1/1{"     "}
+              web-7d8f9-b4{"   "}1/1{"     "}
               <span className={styles.ok}>Running</span>
             </pre>
             <div className={styles.previewFooter}>
-              <span className={styles.chip}>3 nodes</span>
-              <span className={styles.chip}>2 pods</span>
-              <span className={styles.xp}>+20 XP</span>
+              <span>3 nodes · 2 pods ready</span>
+              <span>deterministic simulator</span>
             </div>
           </aside>
         </div>
-      </motion.section>
+      </section>
+
+      <section className={styles.stats} aria-label="Project facts">
+        <div className={styles.stat}>
+          <div className={styles.statLabel}>Core units</div>
+          <div className={styles.statValue}>{coreUnits.length}</div>
+        </div>
+        <div className={styles.stat}>
+          <div className={styles.statLabel}>Lessons &amp; checks</div>
+          <div className={styles.statValue}>{lessons.length}</div>
+        </div>
+        <div className={styles.stat}>
+          <div className={styles.statLabel}>Certification tracks</div>
+          <div className={styles.statValue}>{certificationTracks.length}</div>
+        </div>
+      </section>
 
       <section
         className={styles.progressPanel}
@@ -231,7 +238,7 @@ export function HomePage() {
       >
         <div className={styles.progressHead}>
           <div>
-            <span className={styles.unitLabel}>Your progress</span>
+            <span className={styles.unitLabel}>Local progress</span>
             <p className={styles.progressCopy}>
               <strong>{loading ? "…" : completed}</strong> / {curriculumLessons.length} lessons ·{" "}
               <strong>{xp}</strong> XP · <strong>{streak}</strong>-day streak
@@ -295,21 +302,6 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className={styles.stats} aria-label="Project facts">
-        <div className={styles.stat}>
-          <div className={styles.statValue}>{coreUnits.length}</div>
-          <div className={styles.statLabel}>core units</div>
-        </div>
-        <div className={styles.stat}>
-          <div className={styles.statValue}>{lessons.length}</div>
-          <div className={styles.statLabel}>lessons and readiness checks</div>
-        </div>
-        <div className={styles.stat}>
-          <div className={styles.statValue}>{certificationTracks.length}</div>
-          <div className={styles.statLabel}>certification tracks</div>
-        </div>
-      </section>
-
       <section className={styles.section}>
         <div className={styles.sectionHead}>
           <h2>Core roadmap</h2>
@@ -359,7 +351,7 @@ export function HomePage() {
           <h2>Certification tracks</h2>
           <span>Readiness checks for the CNCF path</span>
         </div>
-        <div className={styles.grid}>
+        <div className={styles.trackGrid}>
           {certificationTracks.map((track, index) => {
             const trackAccess = track.lessons.map((lesson) => access[lesson.id]);
             const trackComplete =

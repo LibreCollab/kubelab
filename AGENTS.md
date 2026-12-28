@@ -47,8 +47,9 @@ before editing and keep unrelated worktree changes out of the task.
 
 ## Implementation constraints
 
-- Keep TypeScript strict. Use CSS Modules/Sass and the existing dark blueprint
-  design language; do not add Tailwind.
+- Keep TypeScript strict. Use CSS Modules/Sass and the LibreCollab editorial
+  dark/light design language (`Newsreader` + `Inter` + `JetBrains Mono`, warm
+  charcoal/paper neutrals, flat architectural surfaces); do not add Tailwind.
 - Keep the simulator deterministic: use `VirtualClock`, no `Math.random` or real
   timers inside command/controller logic. Tests must be reproducible.
 - Terminal output, lesson checks, and visualizations must share simulator state.

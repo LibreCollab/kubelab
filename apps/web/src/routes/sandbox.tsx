@@ -181,17 +181,19 @@ export function SandboxPage() {
             </div>
           ) : null}
 
-          <Terminal
-            key={`terminal-${presetId}-${sessionId}`}
-            execute={execute}
-            follow={(input, write) => engineRef.current?.followLogs(input, write)}
-            complete={(input, cursor) =>
-              engineRef.current === null
-                ? { value: input, cursor, candidates: [] }
-                : completeInput(input, cursor, engineRef.current)
-            }
-            prompt={`kubelab@${presetId}:~$`}
-          />
+          <div className={styles.terminalFrame}>
+            <Terminal
+              key={`terminal-${presetId}-${sessionId}`}
+              execute={execute}
+              follow={(input, write) => engineRef.current?.followLogs(input, write)}
+              complete={(input, cursor) =>
+                engineRef.current === null
+                  ? { value: input, cursor, candidates: [] }
+                  : completeInput(input, cursor, engineRef.current)
+              }
+              prompt={`kubelab@${presetId}:~$`}
+            />
+          </div>
 
           <ManifestEditor
             key={`manifest-${presetId}-${sessionId}`}

@@ -99,8 +99,14 @@ function ExamRunner({
 
   const answered = Object.keys(answers).length;
 
+  const changePage = (nextPage: number) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   return (
     <div className={styles.runner}>
+      <h2 className="sr-only">Exam questions</h2>
       <div className={styles.runnerHead}>
         <span>
           Answered <strong>{answered}</strong> / {exam.questions.length}
@@ -133,12 +139,12 @@ function ExamRunner({
           <Button
             variant="secondary"
             disabled={page === 0}
-            onClick={() => setPage((value) => Math.max(0, value - 1))}
+            onClick={() => changePage(Math.max(0, page - 1))}
           >
             Previous
           </Button>
           {page < totalPages - 1 ? (
-            <Button onClick={() => setPage((value) => Math.min(totalPages - 1, value + 1))}>
+            <Button onClick={() => changePage(Math.min(totalPages - 1, page + 1))}>
               Next page
             </Button>
           ) : (
@@ -165,8 +171,14 @@ function ExamReview({
   const totalPages = Math.max(1, Math.ceil(exam.questions.length / PAGE_SIZE));
   const pageQuestions = exam.questions.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
+  const changeReviewPage = (nextPage: number) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
   return (
     <div className={styles.review}>
+      <h2 className="sr-only">Exam review</h2>
       <section
         className={cx(styles.resultCard, result.passed ? styles.pass : styles.fail)}
         aria-live="polite"
@@ -236,13 +248,13 @@ function ExamReview({
           <Button
             variant="secondary"
             disabled={page === 0}
-            onClick={() => setPage((value) => Math.max(0, value - 1))}
+            onClick={() => changeReviewPage(Math.max(0, page - 1))}
           >
             Previous
           </Button>
           <Button
             disabled={page === totalPages - 1}
-            onClick={() => setPage((value) => Math.min(totalPages - 1, value + 1))}
+            onClick={() => changeReviewPage(Math.min(totalPages - 1, page + 1))}
           >
             Next page
           </Button>
@@ -311,8 +323,13 @@ function ExamSession({ trackId }: { trackId: string }) {
   if (exam === undefined) {
     return (
       <div className={styles.page}>
-        <h1>Certification track not found</h1>
-        <Link to="/">Back to the roadmap</Link>
+        <section className={styles.introCard}>
+          <p className={styles.eyebrow}>404 · Certification</p>
+          <h1>Certification track not found</h1>
+          <Link className={styles.primaryLink} to="/">
+            Back to the roadmap
+          </Link>
+        </section>
       </div>
     );
   }
@@ -340,6 +357,7 @@ function ExamSession({ trackId }: { trackId: string }) {
       setAnswers(nextAnswers);
       setResult(graded);
       setPhase("review");
+      window.scrollTo({ top: 0, behavior: "instant" });
     } finally {
       submittingRef.current = false;
     }

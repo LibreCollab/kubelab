@@ -100,6 +100,7 @@ function LabReview({ result }: { result: LabResult }) {
 
   return (
     <div className={styles.review}>
+      <h2 className="sr-only">Lab exam review</h2>
       <section
         className={cx(styles.resultCard, result.passed ? styles.pass : styles.fail)}
         aria-live="polite"
@@ -242,6 +243,7 @@ function LabExamSession({ trackId }: { trackId: string }) {
     });
     setResult(next);
     setPhase("review");
+    window.scrollTo({ top: 0, behavior: "instant" });
     void saveLabExamAttempt({
       trackId: exam?.id ?? trackId,
       score: next.passedChecks,
@@ -295,8 +297,13 @@ function LabExamSession({ trackId }: { trackId: string }) {
   if (exam === undefined) {
     return (
       <div className={styles.page}>
-        <h1>Certification track not found</h1>
-        <Link to="/">Back to the roadmap</Link>
+        <section className={styles.introCard}>
+          <p className={styles.eyebrow}>404 · Certification</p>
+          <h1>Certification track not found</h1>
+          <Link className={styles.primaryLink} to="/">
+            Back to the roadmap
+          </Link>
+        </section>
       </div>
     );
   }
@@ -304,11 +311,14 @@ function LabExamSession({ trackId }: { trackId: string }) {
   if (exam.taskCount === 0) {
     return (
       <div className={styles.page}>
-        <h1>{exam.name} has no hands-on exam</h1>
-        <p>This track uses a timed knowledge exam.</p>
-        <Link className={styles.secondaryLink} to="/exam/$trackId" params={{ trackId: exam.id }}>
-          Start knowledge exam
-        </Link>
+        <section className={styles.introCard}>
+          <p className={styles.eyebrow}>Knowledge track</p>
+          <h1>{exam.name} has no hands-on exam</h1>
+          <p>This track uses a timed knowledge exam.</p>
+          <Link className={styles.primaryLink} to="/exam/$trackId" params={{ trackId: exam.id }}>
+            Start knowledge exam
+          </Link>
+        </section>
       </div>
     );
   }
