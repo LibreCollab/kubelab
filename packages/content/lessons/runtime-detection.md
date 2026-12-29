@@ -4,4 +4,4 @@ Start with logs, events, and process context. Compare the Pod against its expect
 
 Failure modes include deleting the Pod before collecting logs, treating every crash as malicious, and ignoring a detection because the workload eventually recovered. A noisy alert can still hide a real event.
 
-Verification: capture logs and events, record the Pod spec and node, identify the suspicious process or connection, then isolate the workload through policy or scheduling controls while preserving evidence. 
+Verification: capture logs and events, record the Pod spec and node, identify the suspicious process or connection, then isolate the workload through policy or scheduling controls while preserving evidence.

@@ -46,21 +46,21 @@ checks:
   - type: quiz
     id: q1
     label: ClusterIP
-    question: Which Service type gives a stable cluster-internal IP?
+    question: Which Service type exposes Pods only on a stable cluster-internal IP?
     options:
       - ClusterIP
-      - NodePort
       - LoadBalancer
+      - NodePort
     answer: 0
   - type: quiz
     id: q2
     label: Service discovery
     question: How does a Service find its Pods?
     options:
-      - Label selector
       - Pod name
       - Hard-coded IPs
-    answer: 0
+      - Label selector
+    answer: 2
 hints:
   - "Create the backing workload: kubectl create deployment web --image=nginx --replicas=2"
   - "Expose it with: kubectl expose deployment web --port=80"

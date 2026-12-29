@@ -62,10 +62,10 @@ checks:
     label: Required affinity
     question: What happens when no node matches required node affinity?
     options:
-      - The Pod stays Pending
-      - The scheduler ignores it
       - The Pod runs on the control plane
-    answer: 0
+      - The scheduler ignores it
+      - The Pod stays Pending
+    answer: 2
 hints:
   - "Check it: kubectl get pod web"
   - "Read the placement: kubectl describe pod web"

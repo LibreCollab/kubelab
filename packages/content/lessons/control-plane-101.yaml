@@ -107,12 +107,12 @@ checks:
     label: State store
     question: Which component stores cluster state?
     options:
-      - etcd
-      - kubelet
       - kube-proxy
-    answer: 0
+      - kubelet
+      - etcd
+    answer: 2
 hints:
   - "Find control-plane Pods: kubectl get pods -n kube-system"
   - "Inspect etcd: kubectl describe pod etcd-node-1 -n kube-system"
-  - "Check the worker nodes: kubectl get nodes"
+  - "Check the cluster nodes: kubectl get nodes"
 solution: etcd is the cluster's source of truth; the API server fronts it.

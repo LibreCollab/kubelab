@@ -19,7 +19,7 @@ export const quizExplanations: Record<string, string> = {
   "cks-readiness:q3":
     "A default-deny policy blocks traffic unless another rule explicitly allows it.",
   "cluster-rbac-101:q1":
-    "ClusterRoles are cluster-scoped and can grant permissions across namespaces.",
+    "ClusterRoles are cluster-scoped and define permissions that can be granted across namespaces or on cluster-scoped resources.",
   "cni-101:q1":
     "The CNI plugin configures Pod network interfaces and routes between Pods and nodes.",
   "configmaps-101:q1": "ConfigMaps store non-sensitive configuration as keys and values.",
@@ -80,17 +80,17 @@ export const quizExplanations: Record<string, string> = {
     "A kubeconfig context combines a cluster, user credentials, and a default namespace.",
   "cncf-ecosystem:q1": "The CNCF hosts open-source cloud native projects and community programs.",
   "config-secret-volumes:q1":
-    "Projected ConfigMap volumes refresh after the kubelet sync period; subPath mounts do not update.",
+    "Mounted ConfigMap volumes refresh after the kubelet sync period; subPath mounts do not update.",
   "dns-troubleshooting:q1":
     "A Service name can resolve to a ClusterIP while no ready endpoints exist, so requests still fail.",
   "etcd-backup-restore:q1":
-    "Stop control plane components before restoring etcd, then restart them against the restored data directory.",
+    "Stop control plane and etcd processes (such as moving static Pod manifests out of /etc/kubernetes/manifests) before restoring etcd, then restart them against the restored data directory.",
   "kubeadm-install:q1":
     "kubeadm init bootstraps control plane certificates and components and prints a join command for workers.",
   "multi-container-patterns:q1":
     "Containers in one Pod share a network namespace and any volumes declared for the Pod.",
   "node-control-plane-troubleshooting:q1":
-    "A failed control plane component usually breaks API access cluster-wide before individual workloads fail.",
+    "A failed kube-apiserver breaks API access cluster-wide while already-running containers continue running on nodes.",
   "resource-requests-limits:q1":
     "The scheduler uses the sum of container requests; limits constrain runtime usage after placement.",
   "rollout-strategies:q1":

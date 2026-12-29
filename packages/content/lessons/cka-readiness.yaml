@@ -22,28 +22,28 @@ checks:
     label: Node status
     question: Which command checks node status?
     options:
-      - kubectl get nodes
       - kubectl logs
       - kubectl expose
-    answer: 0
+      - kubectl get nodes
+    answer: 2
   - type: quiz
     id: q2
     label: Pending pods
     question: A Pod stuck Pending most likely…
     options:
       - cannot be scheduled
-      - has no logs
-      - is Running
+      - has finished with exit code 0
+      - is failing its readiness probe
     answer: 0
   - type: quiz
     id: q3
     label: etcd backup
     question: etcd backup uses…
     options:
-      - etcdctl snapshot save
       - kubectl cp
+      - etcdctl snapshot save
       - helm package
-    answer: 0
+    answer: 1
 hints:
   - Re-read the theory card and eliminate one option at a time.
 solution: Troubleshooting is 30% of CKA; practice cluster repair.

@@ -22,27 +22,27 @@ checks:
     label: Pod definition
     question: What is a Pod?
     options:
-      - The smallest deployable unit
       - A node
+      - The smallest deployable unit
       - A namespace
-    answer: 0
+    answer: 1
   - type: quiz
     id: q2
     label: Scheduler
     question: Which component schedules Pods?
     options:
-      - kube-scheduler
-      - kubelet
       - etcd
-    answer: 0
+      - kubelet
+      - kube-scheduler
+    answer: 2
   - type: quiz
     id: q3
     label: KCNA scope
     question: KCNA focuses on…
     options:
       - Kubernetes and cloud native fundamentals
-      - only CKA labs
-      - only security
+      - Advanced cluster administration labs
+      - Container runtime security auditing
     answer: 0
 hints:
   - Re-read the theory card and eliminate one option at a time.

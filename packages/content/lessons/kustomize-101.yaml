@@ -69,8 +69,8 @@ checks:
     question: Kustomize…
     options:
       - overlays plain YAML without templates
-      - replaces Helm
-      - builds images
+      - stores release history inside Secrets
+      - compiles source code into images
     answer: 0
 hints:
   - "Render the base: kubectl kustomize base"

@@ -67,8 +67,8 @@ checks:
     question: A CNI plugin provides…
     options:
       - Pod networking
-      - storage classes
       - DNS records only
+      - storage classes
     answer: 0
 hints:
   - "See Pods across nodes: kubectl get pods -o wide"

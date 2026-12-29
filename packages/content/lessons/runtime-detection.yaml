@@ -27,7 +27,9 @@ scenario:
         phase: Running
         podIP: 10.244.1.33
         reason: CrashLoopBackOff
-        logs: ["sh: /tmp/.hidden: permission denied", "unexpected outbound connection attempt"]
+      logs:
+        - "sh: /tmp/.hidden: permission denied"
+        - "unexpected outbound connection attempt"
     - apiVersion: v1
       kind: Event
       metadata:
@@ -62,10 +64,10 @@ checks:
     label: First response
     question: What should happen before deleting a suspicious Pod?
     options:
-      - Preserve logs and runtime evidence
       - Delete the Namespace first
+      - Preserve logs and runtime evidence
       - Rotate every image tag
-    answer: 0
+    answer: 1
 hints:
   - "Read logs: kubectl logs worker"
   - "Read state: kubectl describe pod worker"

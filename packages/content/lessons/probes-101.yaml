@@ -85,10 +85,10 @@ checks:
     label: Readiness
     question: A failed readiness probe…
     options:
-      - removes the Pod from Service endpoints
       - restarts the container
+      - removes the Pod from Service endpoints
       - deletes the Pod
-    answer: 0
+    answer: 1
 hints:
   - "READY should be 0/1: kubectl get pod web"
   - "Find the failed probe: kubectl describe pod web"

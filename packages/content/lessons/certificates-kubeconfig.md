@@ -4,4 +4,4 @@ Control plane certificates usually live under `/etc/kubernetes/pki`. Client cert
 
 Use `kubectl config view`, `kubectl config current-context`, and `kubectl auth whoami` in a real cluster to confirm identity. Check expiration with the cluster certificate tooling, not by guessing. Rotate certificates in a planned window, and keep a known-good admin credential separate from automation credentials.
 
-Failure modes include an expired client certificate, a kubeconfig pointing at a stale IP, a user with valid authentication but no RBAC permission, and a context using the wrong namespace. Verification: reach the API, confirm identity, then test one authorized and one unauthorized action. 
+Failure modes include an expired client certificate, a kubeconfig pointing at a stale IP, a user with valid authentication but no RBAC permission, and a context using the wrong namespace. Verification: reach the API, confirm identity, then test one authorized and one unauthorized action.

@@ -3,6 +3,7 @@ import { Button, cx } from "@kubelab/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import { InlineCodeText } from "../components/InlineCodeText";
 import {
   answerReviewCard,
   dueReviewCards,
@@ -178,7 +179,9 @@ export function PracticePage() {
             </span>
             <span>{item.question.lessonTitle}</span>
           </div>
-          <h2>{item.question.prompt}</h2>
+          <h2>
+            <InlineCodeText text={item.question.prompt} />
+          </h2>
           <div className={styles.options} role="radiogroup" aria-label={item.question.prompt}>
             {item.question.options.map((option, optionIndex) => {
               const isSelected = selected === optionIndex;
@@ -206,7 +209,9 @@ export function PracticePage() {
                   <span className={styles.key} aria-hidden="true">
                     {String.fromCharCode(65 + optionIndex)}
                   </span>
-                  <span>{option}</span>
+                  <span>
+                    <InlineCodeText text={option} />
+                  </span>
                 </label>
               );
             })}

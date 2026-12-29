@@ -59,7 +59,7 @@ scenario:
 objectives:
   - Identify the packaged control plane
   - Check the cluster inventory
-  - Recognise kubeadm lifecycle operations
+  - Recognize kubeadm lifecycle operations
 checks:
   - type: command
     verb: get
@@ -75,10 +75,10 @@ checks:
     label: kubeadm role
     question: What does kubeadm bootstrap on a new control plane node?
     options:
+      - Application Deployments and Ingress controllers
       - The control plane and cluster certificates
-      - Only the container runtime
-      - Only worker kubelets
-    answer: 0
+      - The container runtime and OS kernel modules
+    answer: 1
 hints:
   - "Check the inventory: kubectl get nodes"
   - "Inspect packaged components: kubectl get pods -n kube-system"

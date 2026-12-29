@@ -72,8 +72,8 @@ checks:
     question: The HorizontalPodAutoscaler scales…
     options:
       - replicas from metrics
-      - node counts only
       - PVC size
+      - node counts only
     answer: 0
 hints:
   - "List autoscalers: kubectl get hpa web"

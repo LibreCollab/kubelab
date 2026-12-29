@@ -56,7 +56,17 @@ describe("knowledge question banks", () => {
       const answers = [0, 1, 2, 3].map(
         (answer) => bank.filter((question) => question.answer === answer).length,
       );
-      expect(Math.max(...answers) - Math.min(...answers)).toBeLessThanOrEqual(4);
+      expect(Math.max(...answers) - Math.min(...answers)).toBeLessThanOrEqual(2);
+
+      // Verify answer positions are not a rigid 0,1,2,3 repeating cycle inside a domain
+      const firstDomain = domains[0];
+      if (firstDomain !== undefined) {
+        const domainAnswers = bank
+          .filter((question) => question.domainId === firstDomain.id)
+          .map((question) => question.answer);
+        const cyclic = domainAnswers.map((_, index) => index % 4);
+        expect(domainAnswers).not.toEqual(cyclic);
+      }
     });
 
     it(`${track} exam draws 60 questions with weighted domains`, () => {
@@ -85,7 +95,16 @@ describe("knowledge question banks", () => {
       const answers = [0, 1, 2, 3].map(
         (answer) => exam.questions.filter((question) => question.answer === answer).length,
       );
-      expect(Math.max(...answers) - Math.min(...answers)).toBeLessThanOrEqual(6);
+      expect(Math.max(...answers) - Math.min(...answers)).toBeLessThanOrEqual(2);
+
+      // Verify questions are interleaved across domains rather than contiguous domain blocks
+      let domainTransitions = 0;
+      for (let i = 1; i < exam.questions.length; i += 1) {
+        if (exam.questions[i]?.domainId !== exam.questions[i - 1]?.domainId) {
+          domainTransitions += 1;
+        }
+      }
+      expect(domainTransitions).toBeGreaterThan(domainCounts.length * 2);
     });
 
     it(`${track} rotates questions between runs`, () => {
@@ -95,14 +114,13 @@ describe("knowledge question banks", () => {
         return;
       }
 
-      const first = examQuestionsForRun(exam, 0);
-      const second = examQuestionsForRun(exam, 1);
-      expect(first).toHaveLength(60);
-      expect(second).toHaveLength(60);
-      expect(first.map((question) => question.id)).not.toEqual(
-        second.map((question) => question.id),
+      const runs = [0, 1, 2, 3].map((runKey) => examQuestionsForRun(exam, runKey));
+      expect(runs[0]).toHaveLength(60);
+      expect(runs[1]).toHaveLength(60);
+      expect(runs[0]?.map((question) => question.id)).not.toEqual(
+        runs[1]?.map((question) => question.id),
       );
-      for (const questions of [first, second]) {
+      for (const questions of runs) {
         const domainCounts = certificationDomains
           .filter((domain) => domain.trackId === track)
           .map((domain) => questions.filter((question) => question.domainId === domain.id).length);
@@ -110,7 +128,7 @@ describe("knowledge question banks", () => {
         const answers = [0, 1, 2, 3].map(
           (answer) => questions.filter((question) => question.answer === answer).length,
         );
-        expect(Math.max(...answers) - Math.min(...answers)).toBeLessThanOrEqual(6);
+        expect(Math.max(...answers) - Math.min(...answers)).toBeLessThanOrEqual(2);
       }
     });
   }

@@ -49,10 +49,10 @@ checks:
     label: Digest versus tag
     question: Why is an image digest stronger than a mutable tag?
     options:
-      - It identifies immutable content
-      - It is shorter to type
-      - It makes the image public
-    answer: 0
+      - It automatically patches base OS vulnerabilities
+      - It skips registry authentication checks
+      - It identifies immutable image content
+    answer: 2
 hints:
   - "Find it: kubectl get deployment api"
   - "Read it: kubectl describe deployment api"

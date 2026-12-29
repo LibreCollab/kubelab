@@ -22,27 +22,27 @@ checks:
     label: Supply chain
     question: Supply chain security includes…
     options:
+      - assigning RBAC roles to nodes
       - signing and scanning images
-      - only RBAC
-      - only DNS
-    answer: 0
+      - managing cluster DNS zones
+    answer: 1
   - type: quiz
     id: q2
     label: Runtime security
     question: Runtime security detects…
     options:
+      - routine node CPU and memory telemetry
+      - scheduled Deployment replica count changes
       - unexpected process, file, and network behavior
-      - only pod counts
-      - only node CPU
-    answer: 0
+    answer: 2
   - type: quiz
     id: q3
     label: Default deny
     question: A default-deny NetworkPolicy…
     options:
       - blocks traffic not explicitly allowed
-      - allows all traffic
-      - disables DNS
+      - permits all ingress and egress traffic
+      - deletes Service DNS records from CoreDNS
     answer: 0
 hints:
   - Re-read the theory card and eliminate one option at a time.

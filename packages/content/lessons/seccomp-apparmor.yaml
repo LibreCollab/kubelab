@@ -38,6 +38,10 @@ scenario:
         containers:
           - name: web
             image: nginxinc/nginx-unprivileged:1.27
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: ["ALL"]
       status:
         phase: Running
         podIP: 10.244.1.32
@@ -46,7 +50,7 @@ scenario:
             status: "True"
 objectives:
   - Apply RuntimeDefault seccomp
-  - Recognise AppArmor annotations
+  - Recognize AppArmor annotations
   - Inspect effective Pod restrictions
 checks:
   - type: command
@@ -66,12 +70,12 @@ checks:
     label: Seccomp scope
     question: What does a RuntimeDefault seccomp profile do?
     options:
-      - Blocks uncommon syscalls for the container runtime
-      - Encrypts the container image
-      - Replaces RBAC authorization
-    answer: 0
+      - Replaces RBAC authorization for API requests
+      - Applies the container runtime's default syscall filter to the container
+      - Encrypts container images stored in the registry
+    answer: 1
 hints:
   - "Find it: kubectl get pod web -n secure"
   - "Inspect it: kubectl describe pod web -n secure"
-  - "AppArmor uses annotations; seccomp uses securityContext."
+  - "AppArmor historically used annotations (and supports securityContext.appArmorProfile in newer Kubernetes); seccomp uses securityContext.seccompProfile."
 solution: Seccomp filters syscalls, while AppArmor applies mandatory access controls through runtime profiles and annotations.

@@ -4,4 +4,4 @@ Start with CoreDNS Pods in `kube-system`, then inspect the Service and its Endpo
 
 Use `kubectl exec` from a client Pod to test resolution with `nslookup` or `getent hosts`. Read the exact name returned. Short names resolve through the namespace search path. Cross-namespace names need `service.namespace` or the full cluster name.
 
-Failure modes include a Service selector that matches no Pods, readiness probes removing every endpoint, CoreDNS unavailable, and a NetworkPolicy blocking DNS. Verification: resolve the name, inspect endpoints, then test the actual request from the same client. 
+Failure modes include a Service selector that matches no Pods, readiness probes removing every endpoint, CoreDNS unavailable, and a NetworkPolicy blocking DNS. Verification: resolve the name, inspect endpoints, then test the actual request from the same client.

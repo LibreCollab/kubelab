@@ -75,10 +75,10 @@ checks:
     label: PSA levels
     question: Pod Security Standards levels are…
     options:
+      - low, medium, high
       - privileged, baseline, restricted
       - dev, test, prod
-      - low, medium, high
-    answer: 0
+    answer: 1
 hints:
   - "Read the labels: kubectl describe namespace secure"
   - "Find the Pod: kubectl get pod web -n secure"

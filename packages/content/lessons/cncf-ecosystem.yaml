@@ -53,7 +53,7 @@ scenario:
           - type: Ready
             status: "True"
 objectives:
-  - Recognise CNCF project roles
+  - Recognize CNCF project roles
   - Separate platform and workload concerns
   - Map ecosystem tools to problems
 checks:
@@ -72,8 +72,8 @@ checks:
     question: What does the CNCF host?
     options:
       - Open-source cloud native projects and community programs
-      - Only commercial Kubernetes distributions
-      - Only hardware certification labs
+      - Dedicated cloud provider hardware and data centers
+      - Commercial enterprise Kubernetes distributions and licenses
     answer: 0
 hints:
   - "Inspect the cluster: kubectl get nodes"

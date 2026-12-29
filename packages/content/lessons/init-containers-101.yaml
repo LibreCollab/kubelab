@@ -50,10 +50,10 @@ checks:
     label: Init ordering
     question: When do application containers start?
     options:
-      - After all init containers succeed
       - Before init containers
       - At the same time as init containers
-    answer: 0
+      - After all init containers succeed
+    answer: 2
 hints:
   - "Inspect it: kubectl get pod web"
   - "Explain it: kubectl describe pod web"

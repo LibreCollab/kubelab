@@ -32,6 +32,8 @@ scenario:
         conditions:
           - type: Ready
             status: "True"
+      logs:
+        - sidecar-ready
 objectives:
   - Compare sidecar, adapter, and ambassador patterns
   - Read one container's logs
@@ -57,9 +59,9 @@ checks:
     label: Shared network
     question: What do containers in one Pod share?
     options:
-      - A network namespace and volumes
-      - Separate node names
-      - Separate API servers
+      - A network namespace and declared volumes
+      - A single shared root filesystem by default
+      - Separate Pod IP addresses on the same node
     answer: 0
 hints:
   - "Find it: kubectl get pod web"

@@ -68,10 +68,10 @@ checks:
     label: RoleBinding
     question: A RoleBinding connects a Role to…
     options:
+      - containers
       - subjects in a namespace
       - nodes
-      - containers
-    answer: 0
+    answer: 1
 hints:
   - "See the identity: kubectl get serviceaccount deploy-bot"
   - "Inspect the permissions: kubectl describe role pod-reader"

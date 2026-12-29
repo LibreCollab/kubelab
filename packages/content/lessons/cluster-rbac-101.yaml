@@ -51,11 +51,11 @@ checks:
   - type: quiz
     id: q1
     label: ClusterRole scope
-    question: What can a ClusterRole grant?
+    question: What can a ClusterRole define?
     options:
-      - Permissions across namespaces
-      - Only a single Pod
-      - Only node labels
+      - Permissions across namespaces and cluster-scoped resources
+      - Container runtime seccomp and AppArmor profiles
+      - Node labels and scheduler affinity preferences
     answer: 0
 hints:
   - "List roles: kubectl get clusterroles"

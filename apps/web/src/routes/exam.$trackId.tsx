@@ -8,6 +8,7 @@ import { Button, cx } from "@kubelab/ui";
 import { Link, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { InlineCodeText } from "../components/InlineCodeText";
 import { type ExamResult, gradeExam, saveExamAttempt } from "../lib/certification";
 import styles from "./certification.module.scss";
 
@@ -36,7 +37,9 @@ function ExamQuestionCard({
     <section className={styles.question} aria-labelledby={headingId}>
       <div className={styles.questionHead}>
         <span className={styles.questionNumber}>Q{index + 1}</span>
-        <h3 id={headingId}>{question.prompt}</h3>
+        <h3 id={headingId}>
+          <InlineCodeText text={question.prompt} />
+        </h3>
       </div>
       <div className={styles.options} role="radiogroup" aria-labelledby={headingId}>
         {question.options.map((option, optionIndex) => (
@@ -53,7 +56,9 @@ function ExamQuestionCard({
             <span className={styles.key} aria-hidden="true">
               {String.fromCharCode(65 + optionIndex)}
             </span>
-            <span>{option}</span>
+            <span>
+              <InlineCodeText text={option} />
+            </span>
           </label>
         ))}
       </div>
@@ -219,19 +224,32 @@ function ExamReview({
                 <span>{correct ? "Correct" : "Review"}</span>
                 <span>{String(questionIndex + 1).padStart(2, "0")}</span>
               </div>
-              <h3>{question.prompt}</h3>
+              <h3>
+                <InlineCodeText text={question.prompt} />
+              </h3>
               <p>
-                Answer: <strong>{question.options[question.answer]}</strong>
+                Answer:{" "}
+                <strong>
+                  <InlineCodeText text={question.options[question.answer] ?? ""} />
+                </strong>
                 {!correct ? (
                   <>
                     {" "}
                     · You chose{" "}
-                    <em>{selected === undefined ? "nothing" : question.options[selected]}</em>
+                    <em>
+                      {selected === undefined ? (
+                        "nothing"
+                      ) : (
+                        <InlineCodeText text={question.options[selected] ?? ""} />
+                      )}
+                    </em>
                   </>
                 ) : null}
               </p>
               {question.explanation === undefined ? null : (
-                <p className={styles.explanation}>{question.explanation}</p>
+                <p className={styles.explanation}>
+                  <InlineCodeText text={question.explanation} />
+                </p>
               )}
               <Link to="/lesson/$lessonId" params={{ lessonId: question.lessonId }}>
                 Review lesson: {question.lessonTitle}

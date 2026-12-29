@@ -49,8 +49,8 @@ checks:
     question: GitOps uses Git as…
     options:
       - the desired-state source of truth
-      - a CI cache
-      - a container runtime
+      - a node-level container runtime
+      - a cluster-wide artifact cache
     answer: 0
 hints:
   - "List applications: argocd app list"

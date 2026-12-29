@@ -407,6 +407,12 @@ describe("lesson completability", () => {
     return instance;
   }
 
+  function answerKey(lesson: NonNullable<ReturnType<typeof getLesson>>): Record<string, number> {
+    return Object.fromEntries(
+      lesson.checks.flatMap((check) => (check.type === "quiz" ? [[check.id, check.answer]] : [])),
+    );
+  }
+
   it("completes the deployment lesson with its documented commands", () => {
     const lesson = getLesson("deployments-101");
     expect(lesson).toBeDefined();
@@ -425,7 +431,7 @@ describe("lesson completability", () => {
       deployments: sim.store.list<KubeDeployment>("Deployment"),
       services: sim.store.list<KubeService>("Service"),
       commands: sim.commands,
-      answers: { q1: 0 },
+      answers: answerKey(lesson),
     });
     expect(
       beforeRollout.find((result) => result.label === "Deployment scaled and updated")?.pass,
@@ -439,7 +445,7 @@ describe("lesson completability", () => {
       deployments: sim.store.list<KubeDeployment>("Deployment"),
       services: sim.store.list<KubeService>("Service"),
       commands: sim.commands,
-      answers: { q1: 0 },
+      answers: answerKey(lesson),
     });
 
     expect(results.filter((result) => !result.pass)).toEqual([]);
@@ -463,7 +469,7 @@ describe("lesson completability", () => {
       deployments: sim.store.list<KubeDeployment>("Deployment"),
       services: sim.store.list<KubeService>("Service"),
       commands: sim.commands,
-      answers: { q1: 0, q2: 0 },
+      answers: answerKey(lesson),
     });
 
     expect(results.filter((result) => !result.pass)).toEqual([]);
@@ -491,7 +497,7 @@ describe("lesson completability", () => {
       services: sim.store.list<KubeService>("Service"),
       ingresses: sim.store.list<KubeIngress>("Ingress"),
       commands: sim.commands,
-      answers: { q1: 0 },
+      answers: answerKey(lesson),
     });
 
     expect(results.filter((result) => !result.pass)).toEqual([]);
@@ -522,7 +528,7 @@ describe("lesson completability", () => {
       services: sim.store.list<KubeService>("Service"),
       ingresses: sim.store.list<KubeIngress>("Ingress"),
       commands: sim.commands,
-      answers: { q1: 0 },
+      answers: answerKey(lesson),
     });
 
     expect(results.filter((result) => !result.pass)).toEqual([]);
@@ -552,7 +558,7 @@ describe("lesson completability", () => {
       configMaps: sim.store.list<KubeConfigMap>("ConfigMap"),
       secrets: sim.store.list<KubeSecret>("Secret"),
       commands: sim.commands,
-      answers: { q1: 0 },
+      answers: answerKey(lesson),
     });
 
     expect(results.filter((result) => !result.pass)).toEqual([]);
@@ -580,7 +586,7 @@ describe("lesson completability", () => {
       configMaps: sim.store.list<KubeConfigMap>("ConfigMap"),
       secrets: sim.store.list<KubeSecret>("Secret"),
       commands: sim.commands,
-      answers: { q1: 0 },
+      answers: answerKey(lesson),
     });
 
     expect(results.filter((result) => !result.pass)).toEqual([]);

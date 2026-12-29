@@ -56,10 +56,10 @@ checks:
     label: Deployment role
     question: What does a Deployment manage?
     options:
+      - Services
       - ReplicaSets and Pods
       - Nodes
-      - Services
-    answer: 0
+    answer: 1
 hints:
   - "Create it with: kubectl create deployment web --image=nginx --replicas=3"
   - "Scale it with: kubectl scale deployment web --replicas=5"

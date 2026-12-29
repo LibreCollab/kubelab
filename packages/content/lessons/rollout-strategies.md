@@ -4,4 +4,4 @@ A rollout is healthy only when the new ReplicaSet reaches the desired ready coun
 
 Failure modes include a bad readiness probe that makes every new Pod fail, a missing image that leaves the rollout stalled, and a Recreate strategy applied to a service that cannot tolerate downtime. Resource limits and node capacity also affect rollout speed.
 
-Verification: check rollout status, compare ReplicaSets, confirm the expected image, and roll back if readiness does not converge. A rollback is not a fix for a broken probe or configuration; it restores the previous template only. 
+Verification: check rollout status, compare ReplicaSets, confirm the expected image, and roll back if readiness does not converge. A rollback restores the previous Pod template revision (including probes), not external ConfigMaps, Secrets, or mutated image tags.

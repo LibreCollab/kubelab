@@ -136,7 +136,8 @@ export function selectKnowledgeQuestionsFromPool(
     domains.map((domain) => domain.weight),
     count,
   );
-  return domains.flatMap((domain, index) => {
+  let bucketOffset = ((runKey % 4) + 4) % 4;
+  const chosen = domains.flatMap((domain, index) => {
     const quota = quotas[index] ?? 0;
     const sorted = pool
       .filter((question) => question.domainId === domain.id)
@@ -145,7 +146,8 @@ export function selectKnowledgeQuestionsFromPool(
           questionSortKey(`${trackId}:${runKey}`, left.id) -
           questionSortKey(`${trackId}:${runKey}`, right.id),
       );
-    const bucketOrder = [0, 1, 2, 3].map((answer) => (((answer + runKey) % 4) + 4) % 4);
+    const bucketOrder = [0, 1, 2, 3].map((answer) => (answer + bucketOffset) % 4);
+    bucketOffset = (bucketOffset + quota) % 4;
     const buckets = bucketOrder.map((answer) =>
       sorted.filter((question) => question.answer === answer),
     );
@@ -165,12 +167,14 @@ export function selectKnowledgeQuestionsFromPool(
         break;
       }
     }
-    return selected.sort(
-      (left, right) =>
-        questionSortKey(`${trackId}:${runKey}`, left.id) -
-        questionSortKey(`${trackId}:${runKey}`, right.id),
-    );
+    return selected;
   });
+
+  return chosen.sort(
+    (left, right) =>
+      questionSortKey(`${trackId}:${runKey}:order`, left.id) -
+      questionSortKey(`${trackId}:${runKey}:order`, right.id),
+  );
 }
 
 export function buildCertificationExam(

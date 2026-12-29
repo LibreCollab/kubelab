@@ -203,6 +203,18 @@
   line-height: 1.48;
 }
 
+.question code,
+.reviewItem code,
+.practiceCard code {
+  padding: 0.08rem 0.34rem;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  font-weight: 500;
+}
+
 .options {
   display: flex;
   flex-direction: column;

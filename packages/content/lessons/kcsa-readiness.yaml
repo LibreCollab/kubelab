@@ -22,10 +22,10 @@ checks:
     label: RBAC
     question: RBAC controls…
     options:
+      - which DNS records CoreDNS serves
+      - how container image layers are cached
       - who can do what on which resources
-      - image layers
-      - DNS records
-    answer: 0
+    answer: 2
   - type: quiz
     id: q2
     label: PSA levels
@@ -40,10 +40,10 @@ checks:
     label: Secret storage
     question: Kubernetes Secrets are…
     options:
+      - exposed publicly to every namespace
       - base64-encoded, not encrypted by default
-      - always encrypted
-      - public
-    answer: 0
+      - encrypted at rest in etcd by default
+    answer: 1
 hints:
   - Re-read the theory card and eliminate one option at a time.
 solution: Focus on identity, authorization, and Pod hardening.

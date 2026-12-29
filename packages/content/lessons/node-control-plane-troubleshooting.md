@@ -4,4 +4,4 @@ Check control plane Pods in `kube-system` and read their events. A failing API s
 
 Do not restart everything at once. Preserve logs and events first. Compare the failing Pod with a healthy replica. Check whether the scheduler ever placed it, whether the kubelet pulled the image, and whether the container started and then exited.
 
-Failure modes include confusing a CrashLoop with a scheduling failure, missing a node pressure condition, and deleting evidence before reading it. Verification: identify the scope, name the failing component, and confirm one targeted command that proves the hypothesis. 
+Failure modes include confusing a CrashLoop with a scheduling failure, missing a node pressure condition, and deleting evidence before reading it. Verification: identify the scope, name the failing component, and confirm one targeted command that proves the hypothesis.

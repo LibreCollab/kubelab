@@ -4,4 +4,4 @@ Compliance frameworks turn some of those risks into controls and evidence. RBAC 
 
 Failure modes include treating a framework checklist as a threat model, granting cluster-wide permissions for convenience, and collecting audit logs without reviewing them. A control that cannot be verified is not a control.
 
-Verification: identify one asset, one actor, and one boundary. Then name the preventive control, the detection signal, and the evidence that proves both are working. In the lesson, inspect the ClusterRole and binding, then test access as the ServiceAccount. 
+Verification: identify one asset, one actor, and one boundary. Then name the preventive control, the detection signal, and the evidence that proves both are working. In the lesson, inspect the ClusterRole and binding, then test access as the ServiceAccount.

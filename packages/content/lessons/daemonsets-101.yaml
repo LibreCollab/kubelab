@@ -44,10 +44,10 @@ checks:
     label: DaemonSet placement
     question: Where does a DaemonSet run its Pods?
     options:
-      - One Pod on every eligible node
       - Exactly one Pod per cluster
       - Only on the control plane
-    answer: 0
+      - One Pod on every eligible node
+    answer: 2
 hints:
   - "List it: kubectl get daemonsets"
   - "Inspect placement: kubectl get pods -o wide"

@@ -79,10 +79,10 @@ checks:
     label: Helm chart
     question: A Helm chart is…
     options:
+      - a cluster-wide CNI network plugin
+      - a compiled container base image
       - a packaged set of templates and values
-      - a container image
-      - a CNI plugin
-    answer: 0
+    answer: 2
 hints:
   - "List installed releases: helm list"
   - "Inspect the current release: helm status web"

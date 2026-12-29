@@ -46,10 +46,10 @@ checks:
     label: Job vs Deployment
     question: What does a Job guarantee?
     options:
-      - A fixed number of successful completions
-      - Continuous replica availability
       - A stable network identity
-    answer: 0
+      - Continuous replica availability
+      - A fixed number of successful completions
+    answer: 2
 hints:
   - "List it: kubectl get jobs"
   - "Inspect it: kubectl describe job migrate"

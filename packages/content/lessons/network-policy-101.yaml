@@ -79,10 +79,10 @@ checks:
     label: Default deny
     question: A default-deny NetworkPolicy…
     options:
+      - permits all ingress and egress traffic
       - blocks traffic not explicitly allowed
-      - allows all traffic
-      - disables DNS
-    answer: 0
+      - deletes Service DNS records from CoreDNS
+    answer: 1
 hints:
   - "List policies: kubectl get networkpolicy deny-all"
   - "Inspect the selector and policy types: kubectl describe networkpolicy deny-all"

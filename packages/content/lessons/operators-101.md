@@ -7,7 +7,7 @@ An operator extends Kubernetes with CustomResourceDefinitions and a controller t
 ```bash
 kubectl get widgets
 kubectl describe widgets web
-kubectl get widgets
+kubectl get widgets web
 ```
 
 **Failure modes.** Operator failures split into CRD, controller, and reconciliation problems. A CR can be accepted while nothing happens because the controller is not running or lacks RBAC. A controller can also update status without creating the child resources.

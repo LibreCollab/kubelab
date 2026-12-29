@@ -57,10 +57,10 @@ checks:
     label: Restore sequence
     question: What must happen before restoring an etcd snapshot on a control plane node?
     options:
-      - Stop the API server and kubelet, then restore
-      - Delete every worker node
-      - Rebuild all container images
-    answer: 0
+      - Run kubectl drain on the control plane node and overwrite live etcd files
+      - Apply the snapshot file directly to the API server with kubectl apply
+      - Stop control plane and etcd processes (move static manifests), then restore
+    answer: 2
 hints:
   - "Find it: kubectl get pods -n kube-system"
   - "Inspect it: kubectl describe pod etcd-master-1 -n kube-system"

@@ -347,3 +347,14 @@ The CKA, CKAD, and CKS hands-on pools SHALL include Gateway API tasks, at least 
 #### Scenario: Every domain meets updated task depth and passes automated solution tests
 - **WHEN** the certification task solution suite runs
 - **THEN** all CKA, CKAD, and CKS tasks start with zero passing checks and reach 100% passing checks using valid learner commands
+
+### Requirement: Balanced interleaved knowledge exams
+Knowledge exam runs SHALL balance correct answer positions evenly across options A–D (`max - min <= 2`), interleave questions across domains instead of grouping into contiguous domain blocks, and render inline backtick-delimited identifiers as formatted code.
+
+#### Scenario: Exam runs stay balanced and interleaved
+- **WHEN** KCNA or KCSA questions are generated across runs
+- **THEN** each 60-question run balances answer indices within a spread of at most 2 and interleaves domains throughout the exam
+
+#### Scenario: Inline code renders without raw backticks
+- **WHEN** a knowledge exam or practice card contains backtick-delimited Kubernetes identifiers
+- **THEN** the UI renders them as inline `<code>` elements rather than raw backtick characters

@@ -4,4 +4,4 @@ Storage problems usually appear as Pending claims or Pending Pods. Start with th
 
 Stateful workloads add another layer: volume claim templates, ordinal Pod names, and topology constraints. A claim can be Bound while a Pod still fails to mount it.
 
-Failure modes include editing a bound claim, choosing the wrong access mode, and assuming a StorageClass exists because the manifest names it. Verification: claim status, claim events, Pod events, and one successful mount or write from the workload. 
+Failure modes include editing a bound claim, choosing the wrong access mode, and assuming a StorageClass exists because the manifest names it. Verification: claim status, claim events, Pod events, and one successful mount or write from the workload.

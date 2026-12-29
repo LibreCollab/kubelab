@@ -6,6 +6,7 @@ import {
   certificationDomains,
   certificationExams,
   certificationTracks,
+  curriculumLessons,
   getLesson,
   lessons,
   units,
@@ -108,5 +109,39 @@ describe("content", () => {
         .filter((lesson) => lesson.unit !== "certification")
         .every((lesson) => lesson.checks.some((check) => check.type !== "quiz")),
     ).toBe(true);
+  });
+
+  it("distributes lesson quiz answers across option positions without streaks", () => {
+    const curriculumQuizzes = curriculumLessons.flatMap((lesson) =>
+      lesson.checks.flatMap((check) =>
+        check.type === "quiz" ? [{ lessonId: lesson.id, check }] : [],
+      ),
+    );
+    expect(curriculumQuizzes.length).toBeGreaterThanOrEqual(60);
+
+    const counts = [0, 1, 2].map(
+      (index) => curriculumQuizzes.filter((entry) => entry.check.answer === index).length,
+    );
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(2);
+
+    // Prevent long streaks of identical answer letters in curriculum order
+    for (let i = 2; i < curriculumQuizzes.length; i += 1) {
+      const a = curriculumQuizzes[i - 2]?.check.answer;
+      const b = curriculumQuizzes[i - 1]?.check.answer;
+      const c = curriculumQuizzes[i]?.check.answer;
+      expect(a === b && b === c, `streak at index ${i} (${curriculumQuizzes[i]?.lessonId})`).toBe(
+        false,
+      );
+    }
+
+    // Multi-quiz lessons must not reuse the same answer slot across all their questions
+    for (const lesson of lessons) {
+      const quizAnswers = lesson.checks.flatMap((check) =>
+        check.type === "quiz" ? [check.answer] : [],
+      );
+      if (quizAnswers.length > 1) {
+        expect(new Set(quizAnswers).size, lesson.id).toBe(quizAnswers.length);
+      }
+    }
   });
 });

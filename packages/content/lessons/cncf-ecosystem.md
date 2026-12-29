@@ -4,4 +4,4 @@ A practical map helps. Containers and runtimes provide execution. Kubernetes pro
 
 The CNCF also runs community programs, working groups, and conformance efforts. Project maturity levels describe adoption and governance, not whether a tool fits every cluster.
 
-Failure modes include treating a sandbox project as production-ready, adding a service mesh before the network model is understood, and using overlapping tools for the same job. Verification: for each platform component, identify the problem it solves, the owner, and the signal that proves it is healthy. 
+Failure modes include treating a sandbox project as production-ready, adding a service mesh before the network model is understood, and using overlapping tools for the same job. Verification: for each platform component, identify the problem it solves, the owner, and the signal that proves it is healthy.

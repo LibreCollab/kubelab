@@ -12,7 +12,7 @@ scenario:
       cpu: "4"
       memory: 8Gi
   objects:
-    - apiVersion: v1
+    - apiVersion: storage.k8s.io/v1
       kind: StorageClass
       metadata:
         name: fast
@@ -76,10 +76,10 @@ checks:
     label: Missing class
     question: A PVC references a StorageClass that does not exist. What happens?
     options:
-      - The claim stays Pending until the class exists
       - The claim binds to any volume
       - The Pod runs without storage
-    answer: 0
+      - The claim stays Pending until the class exists
+    answer: 2
 hints:
   - "Find it: kubectl get pvc data"
   - "Read the events: kubectl describe pvc data"

@@ -7,6 +7,6 @@ A Deployment manages ReplicaSets, which manage Pods. You declare replicas and a 
 
 **Failure modes.** Rollouts fail when a new template never becomes ready, when limits exceed capacity, or when a probe rejects every new Pod. A stalled rollout can leave old Pods serving traffic, which hides the defect from users but not from the deployment status.
 
-**Verify.** Verify the Deployment's observed generation, updated replicas, available replicas, and the current ReplicaSet. Use `rollout status` and `rollout history`. If the new revision does not converge, inspect Pod events and logs before rolling back. A rollback restores the old template, not a broken image or configuration.
+**Verify.** Verify the Deployment's observed generation, updated replicas, available replicas, and the current ReplicaSet. Use `rollout status` and `rollout history`. If the new revision does not converge, inspect Pod events and logs before rolling back. A rollback restores the previous Pod template revision, not external ConfigMaps, Secrets, or re-pushed mutable tags.
 
 **Evidence to capture.** Record the Deployment generation and ReplicaSet names so a stalled revision is separated from a previous one still serving.

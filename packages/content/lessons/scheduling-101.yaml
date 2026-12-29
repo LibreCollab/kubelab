@@ -89,10 +89,10 @@ checks:
     label: Taints
     question: A taint plus matching toleration…
     options:
+      - deletes the Pod
       - allows scheduling onto that node
       - forces all Pods there
-      - deletes the Pod
-    answer: 0
+    answer: 1
 hints:
   - "See placement labels: kubectl get nodes --show-labels"
   - "Read the taint: kubectl describe node node-2"

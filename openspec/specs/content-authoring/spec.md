@@ -148,3 +148,10 @@ Hands-on task instructions SHALL describe resources that exist or are explicitly
 #### Scenario: Capstone wording
 - **WHEN** a capstone starts without a Service
 - **THEN** the instruction says to create the Service rather than repair it
+
+### Requirement: Balanced lesson quiz answer distribution
+Lesson quiz checks across the curriculum SHALL distribute correct answers evenly across option positions, avoid streaks of three or more identical positions in curriculum order, and vary answer positions within multi-quiz lessons.
+
+#### Scenario: Curriculum quiz balance is validated
+- **WHEN** `packages/content/src/schema.test.ts` validates the loaded curriculum
+- **THEN** the count difference between the most and least frequent answer indices is at most 2, no three consecutive curriculum quizzes share the same answer index, and multi-quiz lessons assign distinct answer indices across their questions

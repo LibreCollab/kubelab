@@ -7,7 +7,7 @@ ResourceQuota limits namespace consumption; HorizontalPodAutoscaler changes repl
 - Cluster Autoscaler adds nodes when Pods cannot schedule.
 
 ```bash
-kubectl get hpa
+kubectl get hpa web
 kubectl describe hpa web
 kubectl top pods
 ```

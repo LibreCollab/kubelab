@@ -40,3 +40,4 @@ hints:
 solution: |-
   kubectl run web --image=nginx --labels=app=web
   kubectl run api --image=nginx --labels=app=api
+  kubectl get pods --show-labels

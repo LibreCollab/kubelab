@@ -66,10 +66,10 @@ checks:
     label: Logs
     question: kubectl logs shows…
     options:
-      - container stdout/stderr
       - node kernel logs
+      - container stdout/stderr
       - etcd logs by default
-    answer: 0
+    answer: 1
 hints:
   - "Read stdout/stderr: kubectl logs web"
   - "List recent events: kubectl get events"

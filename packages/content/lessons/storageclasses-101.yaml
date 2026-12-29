@@ -57,12 +57,12 @@ checks:
     label: Dynamic provisioning
     question: A StorageClass provides…
     options:
-      - dynamic volume provisioning
       - DNS records
+      - dynamic volume provisioning
       - RBAC rules
-    answer: 0
+    answer: 1
 hints:
   - "List classes: kubectl get storageclass"
   - "Inspect the class: kubectl get storageclass fast"
-  - "Inspect the pending claim: kubectl describe pvc cache"
+  - "Inspect the bound claim: kubectl describe pvc cache"
 solution: A StorageClass drives dynamic provisioning for claims that reference it.

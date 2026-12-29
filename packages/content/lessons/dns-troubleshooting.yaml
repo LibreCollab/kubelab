@@ -97,12 +97,12 @@ checks:
   - type: quiz
     id: q1
     label: Service resolution
-    question: What does a Service name resolve to when no endpoints are ready?
+    question: What does a ClusterIP Service name resolve to when no endpoints are ready?
     options:
-      - A ClusterIP that returns no backends
-      - A random external IP
-      - The node IP only
-    answer: 0
+      - An external load balancer IP assigned by CoreDNS
+      - The control plane node IP until a Pod becomes ready
+      - Its ClusterIP, though connections fail with no ready backends
+    answer: 2
 hints:
   - "Check DNS: kubectl get pods -n kube-system"
   - "Check backends: kubectl get endpoints web -n demo"

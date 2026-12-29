@@ -63,6 +63,9 @@ scenario:
         containers:
           - name: db
             image: postgres:16
+            volumeMounts:
+              - name: data
+                mountPath: /var/lib/postgresql/data
         volumes:
           - name: data
             persistentVolumeClaim:
@@ -97,10 +100,10 @@ checks:
     label: PVC meaning
     question: A PersistentVolumeClaim is…
     options:
-      - a request for storage
       - a node disk
       - a Secret
-    answer: 0
+      - a request for storage
+    answer: 2
 hints:
   - "Inspect the claim: kubectl get pvc data"
   - "See its volume: kubectl describe pvc data"

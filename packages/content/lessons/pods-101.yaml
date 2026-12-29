@@ -41,4 +41,6 @@ hints:
   - "Inspect the actual labels with kubectl get pods --show-labels"
   - "Labels are case- and value-sensitive: app=webb is not app=web"
   - "The image is checked too: use --image=nginx"
-solution: kubectl run web --image=nginx --labels=app=web
+solution: |-
+  kubectl run web --image=nginx --labels=app=web
+  kubectl get pods

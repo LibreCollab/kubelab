@@ -51,7 +51,8 @@ scenario:
         phase: Running
         podIP: 10.244.1.20
         reason: CrashLoopBackOff
-        logs: ["panic: database connection refused"]
+      logs:
+        - "panic: database connection refused"
     - apiVersion: v1
       kind: Event
       metadata:
@@ -84,11 +85,11 @@ checks:
   - type: quiz
     id: q1
     label: Failure scope
-    question: A failed control plane component usually causes which symptom first?
+    question: A failed kube-apiserver usually causes which symptom first?
     options:
-      - API requests fail across many nodes
-      - One application image becomes smaller
-      - A single Pod loses its labels
+      - API requests fail across the cluster
+      - Running containers stop immediately on every node
+      - Existing Pod IPs are removed from CNI routes
     answer: 0
 hints:
   - "Check control plane health: kubectl get pods -n kube-system"

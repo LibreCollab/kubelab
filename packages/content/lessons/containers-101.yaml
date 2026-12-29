@@ -33,10 +33,10 @@ checks:
     label: Image vs container
     question: What is the difference between an image and a container?
     options:
+      - They are the same thing
       - An image is the template; a container is a running instance
       - A container is stored in a registry
-      - They are the same thing
-    answer: 0
+    answer: 1
 hints:
   - "Run it: kubectl run web --image=nginx --labels=app=web"
   - "Check it: kubectl get pod web"

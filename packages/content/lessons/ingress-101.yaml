@@ -66,10 +66,10 @@ checks:
     label: Ingress routing
     question: Ingress routes traffic by…
     options:
-      - HTTP host and path
       - TCP node port
+      - HTTP host and path
       - DNS only
-    answer: 0
+    answer: 1
 hints:
   - "Create the backend: kubectl create deployment web --image=nginx --replicas=2 -n demo"
   - "Expose it: kubectl expose deployment web --port=80 -n demo"

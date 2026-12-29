@@ -35,6 +35,7 @@ scenario:
       subjects:
         - kind: ServiceAccount
           name: report-bot
+          namespace: default
 objectives:
   - Map trust boundaries
   - Apply least privilege
@@ -62,8 +63,8 @@ checks:
     question: What is the first step in threat modeling a workload?
     options:
       - Identify assets, actors, and trust boundaries
-      - Delete unused namespaces
-      - Increase every replica count
+      - Enable Pod autoscaling before reviewing permissions
+      - Rotate container base images before mapping attack paths
     answer: 0
 hints:
   - "Find the role: kubectl get clusterroles read-nodes"

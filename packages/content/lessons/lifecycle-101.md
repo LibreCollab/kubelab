@@ -1,6 +1,6 @@
 A Pod moves through Pending, Running, Succeeded, or Failed. kubelet restarts containers according to the restart policy; controllers replace deleted Pods.
 
-- **Pending** - scheduled or waiting for images.
+- **Pending** - accepted, not yet scheduled, or waiting for images and init containers.
 - **Running** - at least one container is running.
 - `kubectl describe pod` shows events and container state.
 - `kubectl logs` shows container output.

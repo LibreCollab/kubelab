@@ -75,11 +75,11 @@ checks:
     label: PDB meaning
     question: What does a PDB constrain?
     options:
-      - Voluntary disruptions
-      - Image pulls
       - DNS records
-    answer: 0
+      - Image pulls
+      - Voluntary disruptions
+    answer: 2
 hints:
   - "List it: kubectl get pdb"
   - "Inspect it: kubectl describe pdb web"
-solution: The PDB keeps at least two ready Pods before allowing voluntary disruption.
+solution: With 2 ready Pods and minAvailable set to 2, disruptionsAllowed is 0 until more than 2 Pods are ready.

@@ -28,6 +28,9 @@ scenario:
         containers:
           - name: kube-apiserver
             image: registry.k8s.io/kube-apiserver:v1.34.0
+            args:
+              - --audit-policy-file=/etc/kubernetes/audit-policy.yaml
+              - --encryption-provider-config=/etc/kubernetes/enc/encryption-config.yaml
       status:
         phase: Running
         conditions:
@@ -40,7 +43,7 @@ scenario:
         namespace: kube-system
       type: Opaque
       data:
-        encryption-config.yaml: YXBpVmVyc2lvbjogYXBpYWRtaW5pc3RyYXRpb24ua3ViZXJuZXRlcy5pby92MQ==
+        encryption-config.yaml: YXBpVmVyc2lvbjogYXBpc2VydmVyLmNvbmZpZy5rOHMuaW8vdjE=
 objectives:
   - Locate audit and encryption configuration
   - Distinguish audit from encryption
@@ -68,10 +71,10 @@ checks:
     label: Audit purpose
     question: What do Kubernetes audit logs record?
     options:
+      - Node kernel messages
       - API requests and policy decisions
       - Container filesystem contents
-      - Node kernel messages
-    answer: 0
+    answer: 1
 hints:
   - "Find the API server: kubectl get pods -n kube-system"
   - "Read its flags: kubectl describe pod kube-apiserver-master-1 -n kube-system"

@@ -45,10 +45,10 @@ checks:
     label: Operator
     question: An operator…
     options:
+      - adds client-side subcommands as a kubectl plugin
+      - replaces kube-scheduler for custom Pod placement
       - encodes operational knowledge in a controller and CRDs
-      - is a kubectl plugin
-      - only schedules Pods
-    answer: 0
+    answer: 2
 hints:
   - "List custom resources: kubectl get widgets"
   - "Inspect the resource: kubectl describe widgets web"

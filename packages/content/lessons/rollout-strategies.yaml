@@ -30,9 +30,9 @@ scenario:
         updatedReplicas: 2
         availableReplicas: 2
 objectives:
-  - Recognise rolling and recreate strategies
+  - Recognize rolling and recreate strategies
   - Inspect rollout progress
-  - Roll back a bad image
+  - Verify the updated revision becomes ready
 checks:
   - type: command
     verb: set
@@ -58,10 +58,10 @@ checks:
     label: Recreate behavior
     question: What happens to existing Pods during a Recreate rollout?
     options:
-      - They are stopped before replacements start
-      - They are kept alongside replacements
       - They are moved to another cluster
-    answer: 0
+      - They are kept alongside replacements
+      - They are stopped before replacements start
+    answer: 2
 hints:
   - "Update it: kubectl set image deployment/web web=nginx:1.27"
   - "Watch it: kubectl rollout status deployment/web"

@@ -56,10 +56,10 @@ checks:
     label: Request versus limit
     question: Which value does the scheduler use when placing a Pod?
     options:
-      - The sum of container requests
       - The sum of container limits
       - The largest image size
-    answer: 0
+      - The sum of container requests
+    answer: 2
 hints:
   - "Find it: kubectl get deployment api"
   - "Read it: kubectl describe deployment api"

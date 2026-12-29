@@ -5,7 +5,7 @@ NetworkPolicy selects Pods and declares allowed ingress/egress. Enforcement depe
 - Label selectors connect policies to workloads.
 
 ```bash
-kubectl get networkpolicy
+kubectl get networkpolicy deny-all
 kubectl describe networkpolicy deny-all
 kubectl get pods --show-labels
 ```
@@ -14,4 +14,4 @@ kubectl get pods --show-labels
 
 **Verify.** Verify the policy selector, policy types, peers, ports, and the target Pod labels. Test from the actual client namespace and read the connection result. Confirm DNS and the Service path independently. A policy is correct only when the intended traffic works and unwanted traffic fails.
 
-**Evidence to capture.** Test from the real client Namespace and record both the allowed and denied requests; one successful path does not prove the policy is right.
+**Evidence to capture.** Test from the real client namespace and record both the allowed and denied requests; one successful path does not prove the policy is right.

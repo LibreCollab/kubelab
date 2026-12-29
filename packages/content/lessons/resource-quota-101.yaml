@@ -52,10 +52,10 @@ checks:
     label: Quota scope
     question: What does a ResourceQuota limit?
     options:
-      - Aggregate namespace consumption
       - One container's image size
+      - Aggregate namespace consumption
       - Node count only
-    answer: 0
+    answer: 1
 hints:
   - "List quotas: kubectl get resourcequota"
   - "Inspect the quota: kubectl describe resourcequota team-quota"

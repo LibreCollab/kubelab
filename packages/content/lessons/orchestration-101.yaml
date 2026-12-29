@@ -36,10 +36,10 @@ checks:
     label: Desired state
     question: What is Kubernetes' core operating model?
     options:
-      - Declare desired state; controllers reconcile
       - Run docker run on every node manually
+      - Declare desired state; controllers reconcile
       - Treat YAML as documentation only
-    answer: 0
+    answer: 1
 hints:
   - "Declare it: kubectl create deployment web --image=nginx --replicas=3"
   - "Watch it reconcile: kubectl get pods -o wide"
